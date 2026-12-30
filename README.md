@@ -22,13 +22,15 @@ Boot ROM 5.1.5f0 and Mac OS X 10.4.11.
 | --- | --- | --- | --- | --- |
 | 1.8 GHz | 900 MHz | stock | stock | |
 | 1.9 GHz | 950 MHz | stable | boots | 10 min MD5, CPU max 62 °C |
-| **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, CPU max 64.8 °C |
-| 2.05 GHz | 1.02 GHz | stable for 1 min | not tried | |
+| **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, 15 min RAM/bus, power virus |
+| **2.05 GHz** | **1.02 GHz** | stable | boots | 10 min power virus, CPU A 87 W, max 53 °C (fans at 1,500 rpm) |
 
-Above about 2.06 GHz the clock no longer follows the programmed value. The
-chip's ÷2 divider, which would keep its VCO in spec, can't be used on this
-board: switching it while running freezes the Mac, and the Boot ROM never
-sets it ([details](FINDINGS.md#15-boot-rom-analysis-is-there-a-2-path-2026-12-30-read-only)).
+**2.06 GHz is the ceiling.** Asking the clock chip for anything from 2.09 to
+2.3 GHz, step by step or in one jump, always lands on the same 2.06 GHz, most
+likely because the chip's VCO tops out about 14 % above its spec. The chip's ÷2 divider would keep
+the VCO in range, but it can't be used on this board: switching it while running
+freezes the Mac, and the Boot ROM never sets it
+([details](FINDINGS.md#15-boot-rom-analysis-is-there-a-2-path-2026-12-30-read-only)).
 
 ## How it works
 
@@ -53,8 +55,8 @@ python3 tools/ofw_console.py hold --host 192.168.1.50
 python3 tools/ofw_console.py session --via
 ```
 
-In the session: `%probe` once, then `%run` the scripts `50`, `51` to `55` and
-`60-boot-2.0.of` from `tools/scripts/`, in that order. Every write asks for `yes`. The scripts check the stock values first and stop
+In the session: `%probe` once, then `%run tools/scripts/70-boot-2.05.of` (2.05 GHz),
+or `50`, `51` to `55` and `60-boot-2.0.of` for 2.0 GHz in steps. Every write asks for `yes`. The scripts check the stock values first and stop
 if anything differs; the addresses are for Boot ROM 5.1.5f0.
 
 ## Documentation
