@@ -602,7 +602,7 @@ Run plan (approved 22:38): 5 minutes on both CPUs at 2.006 GHz, CPU fans held at
 ---
 
 
-### 19.4 Plan: power virus v2 and a RAM/bus test (built, not run yet)
+### 19.4 Plan: power virus v2 and a RAM/bus test (run 22:56–23:17, results in 19.5 and 19.6)
 
 **Power virus v2** (`tools/g5-pburn.c`, v1 is in git history):
 - Fixes both findings of 19.3. The loop body is 12 dispatch groups of exactly `fnmsub`, `fnmsub`, `vnmsubfp`, `vperm`, written as inline assembly so the compiler can't reorder it. The compiled loop is verified to be those 48 instructions plus `bdnz`, with no spills.
@@ -616,6 +616,24 @@ Run plan (approved 22:38): 5 minutes on both CPUs at 2.006 GHz, CPU fans held at
 - Run: 2 processes × 448 MB (free memory: 1.28 GB, page-outs 0), 15 minutes, monitoring every 30 s: errors, GB/s, CPU and U3 temperatures, page-outs. Stop on any error, ≥ 65 °C, lost SSH, or rising page-outs (the test would then measure the disk).
 - A user-space test only covers the pages the system gives it; it checks the memory path at the overclock, it isn't a full DIMM test. For that, Memtest OS X in single-user mode.
 - If either test reports errors, the next step is the same run at stock 1.8 GHz, to tell a test bug from an overclock error.
+
+### 19.5 Result: power virus v2 (*verified*, 22:56:32–23:01:32, `tools/logs/pburn2-2.0-20261230-2256.log`)
+
+- **1 799 + 1 800 passes, 0 mismatches**, same reference hash on both CPUs, 2.01 GHz throughout. Fans 1 500 rpm; CPU A max 47.4 °C, B 46.0 °C.
+- **Less power than v1:** A 75.2–76.3 W, B 66.1–66.6 W (v1: 79.8 / 70.3 W).
+- **Barely faster:** an undisturbed pass reached 18.0 GFLOPS, i.e. **16.0 cycles per body** instead of the targeted 12 (v1: 17.1). The FPUs do about 1.5 instead of 2 `fnmsub` per cycle.
+- **15 of 72 chains still end at a fixed point.**
+- Interpretation (*inference*, untested):
+  - Power: v1 also kept both integer units and both load/store units (L1) busy. Dropping them cost more power than the slightly higher FPU rate added. For watts, keeping every kind of unit busy matters more than saturating the FPUs.
+  - Speed: the 970 routes each dispatch slot to a fixed issue queue. If both `fnmsub` of a group land in the same FPU queue, only one FPU works per cycle. The slot-to-queue mapping hasn't been checked; a short single-CPU benchmark of a few orderings would show it.
+  - Fixed points: single precision has only ~2²⁵ values in the range, so every chain ends in a cycle within a few thousand steps; some of those cycles have length 1. Changing 2 to 1.99 removed the −2 trap but not this. The double chains have enough states and don't settle within a pass.
+
+### 19.6 Result: RAM/bus test (*verified*, 23:02:24–23:17:24, `tools/logs/mburn-2.0-20261230-2302.log`)
+
+- **256 + 256 passes, 0 errors**, 2 × 448 MB (about 58 % of the RAM per pass), 0 page-outs, 364 MB stayed free.
+- Each process checked about 560 GB of traffic (5 × 448 MB per pass: write, read + write, random lines, read) at 0.66–0.69 GB/s. The random-line phase dominates: every access misses the TLB and the L2.
+- 2.01 GHz throughout. CPU A 74.7–75.6 W, B 64.8–66.2 W (the AltiVec pattern code keeps the CPUs busy between misses), CPU A max 49.3 °C at 1 500 rpm. U3 heatsink 49.2 → 52.4 °C.
+- So the memory path at the overclock (processor buses at 1.0 GHz, U3, DDR400) showed no errors. Limits: user-space pages only, 15 minutes, the RAM as it is now (1.5 GB). Worth repeating after the upgrade to 8 × 1 GB.
 
 ## Sources
 
