@@ -1,0 +1,124 @@
+\ Test the nvramrc words in Open Firmware: type the definitions of
+\ tools/nvramrc/g5-oc-2.05.nvramrc, run oc-2.05, check, mac-boot.
+\ Needs the chip at 60 30 via the slot (after 80/82/90), obc open.
+hex
+: oc-w! ( new old addr -- )
+dup w@ rot = if w! else 2drop ." oc skip " then ;
+: oc-l! ( new old addr -- )
+dup l@ rot = if l! else 2drop ." oc skip " then ;
+: oc-prop ( name$ path$ -- addr len true | false )
+find-package if get-package-property 0= else 2drop false then ;
+: oc-hwc ( -- path$ )
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" ;
+: oc-2.05
+60304032 58324032 ff95d4b4 oc-l!
+6030 5832 " platform-do-set-frequency-high" oc-hwc oc-prop
+if + 2 - oc-w! else 2drop then
+6030 5832 " platform-do-get-frequency" oc-hwc oc-prop
+if + 2 - oc-w! else 2drop then
+7a120000 6b49d200 " clock-frequency" " /cpus/@0" oc-prop
+if drop oc-l! else 2drop then
+3d090000 35a4e900 " bus-frequency" " /cpus/@0" oc-prop
+if drop oc-l! else 2drop then
+3d090000 35a4e900 " config-bus-frequency" " /cpus/@0" oc-prop
+if drop oc-l! else 2drop then
+7a120000 6b49d200 " clock-frequency" " /cpus/@1" oc-prop
+if drop oc-l! else 2drop then
+3d090000 35a4e900 " bus-frequency" " /cpus/@1" oc-prop
+if drop oc-l! else 2drop then
+3d090000 35a4e900 " config-bus-frequency" " /cpus/@1" oc-prop
+if drop oc-l! else 2drop then
+oc-hwc open-dev ?dup if
+>r " slew-init" r@ $call-method " slew-high" r@ $call-method
+r> close-dev
+then
+;
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! expect ^58324032$
+ff95d4b4 l@ .
+#! timeout 30
+#! reject oc skip
+#! confirm run oc-2.05 (guarded RAM patches, slew-init, slew-high)
+oc-2.05
+#! expect ^ff95d4b4$
+ff95d728 l@ .
+#! expect ^60304032$
+ff95d4b4 l@ .
+#! confirm read the clock-chip registers
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! depth 3
+" platform-do-set-frequency-high" oc-hwc oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^6030$
++ 2 - w@ .
+#! depth 3
+" platform-do-get-frequency" oc-hwc oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^6030$
++ 2 - w@ .
+#! depth 3
+" clock-frequency" " /cpus/@0" oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^7a120000$
+drop l@ .
+#! depth 3
+" bus-frequency" " /cpus/@0" oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^3d090000$
+drop l@ .
+#! depth 3
+" config-bus-frequency" " /cpus/@0" oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^3d090000$
+drop l@ .
+#! depth 3
+" clock-frequency" " /cpus/@1" oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^7a120000$
+drop l@ .
+#! depth 3
+" bus-frequency" " /cpus/@1" oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^3d090000$
+drop l@ .
+#! depth 3
+" config-bus-frequency" " /cpus/@1" oc-prop
+#! depth 2
+#! expect ^(-1|ffffffff)$
+.
+#! expect ^3d090000$
+drop l@ .
+#! note 2.048 GHz loop 1/3, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 2.048 GHz loop 2/3, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 2.048 GHz loop 3/3, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+obc close-dev
+#! note mac-boot never answers 'ok': the client's timeout STOP here is expected
+#! timeout 20
+#! confirm BOOT Mac OS X (mac-boot) at 2.048 GHz
+mac-boot

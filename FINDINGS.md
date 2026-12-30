@@ -301,6 +301,7 @@ Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz
 | `80-skip-test.of` | Run 00:00–00:04 (§21.1): 2.058 GHz ceiling for every jump |
 | `82-try-2.3.of` | Run 00:05–00:06 (§21.3): 2.3 GHz requested, 2.06 GHz reached |
 | `90-ss-icp.of` | Run 00:15–00:19 (§22.1): no effect on the ceiling |
+| `95-test-nvramrc.of` | Run 00:21–00:24 (§23.1): the nvramrc words work; booted at 2.05 GHz |
 | `81-boot-2.05-from-60.of` | Generated (§21) |
 
 
@@ -784,6 +785,15 @@ Steps (each only with approval):
 Recovery: `sudo nvram "use-nvramrc?=false"` and `sudo nvram boot-command=mac-boot`; or at the `ok` prompt `setenv use-nvramrc? false`, `set-default boot-command`, `reset-all`; or Cmd-Option-P-R at the startup chime (also resets the startup disk choice).
 
 Caveats: the PRAM battery is weak (§2); if NVRAM is lost, the Mac simply boots at stock. With `nvramrc` active, every boot runs at 2.05 GHz, also when the Mac is cold or the fans are at their defaults; the tests so far ran at 1 500 rpm minimum fan speed (§20.4).
+
+### 23.1 Result: the nvramrc words tested in Open Firmware (*verified*, 00:21–00:24, `tools/logs/ofw-20261231-000038.log`)
+
+`tools/scripts/95-test-nvramrc.of` typed the definitions of `g5-oc-2.05.nvramrc` (without comments) and ran `oc-2.05` from the chip at `60 30` via the slot:
+- All definitions compiled (`0 ]`/`1 ]` compile prompts, back to `0 >` after `;`).
+- Before: pointer `ff95d4bc`, table entry stock `58324032`. `oc-2.05` answered a clean `ok` (no `oc skip`).
+- After: pointer `ff95d4b4` (recomputed by `slew-init`), table entry `60304032`, chip `ff 60 30 56 f1 30 f0 c0 30`; `platform-do-set-frequency-high` and `-get-frequency` end in `6030`; both CPUs `7a120000` / `3d090000` / `3d090000`; loops 930–931 ms.
+- `mac-boot` 00:23:36, SSH 00:24:00: `sysctl` 2 048 000 000 / 1 024 000 000, G5 Sensors 2.05 GHz / 1.02 GHz / 256 MHz.
+- NVRAM untouched: `use-nvramrc?` false, `boot-command` `mac-boot`. Installing is step 2 of §23.
 
 ## Sources
 
