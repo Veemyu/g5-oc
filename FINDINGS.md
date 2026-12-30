@@ -794,6 +794,7 @@ Caveats: the PRAM battery is weak (§2); if NVRAM is lost, the Mac simply boots 
 - After: pointer `ff95d4b4` (recomputed by `slew-init`), table entry `60304032`, chip `ff 60 30 56 f1 30 f0 c0 30`; `platform-do-set-frequency-high` and `-get-frequency` end in `6030`; both CPUs `7a120000` / `3d090000` / `3d090000`; loops 930–931 ms.
 - `mac-boot` 00:23:36, SSH 00:24:00: `sysctl` 2 048 000 000 / 1 024 000 000, G5 Sensors 2.05 GHz / 1.02 GHz / 256 MHz.
 - NVRAM untouched: `use-nvramrc?` false, `boot-command` `mac-boot`. Installing is step 2 of §23.
+- Install helpers: `tools/nvramrc/install.sh` (backs up `nvram -p`, stores the script without comment lines and indentation, sets `use-nvramrc?` and `boot-command`) and `uninstall.sh`. The stored text is identical to the tested definitions, 1 195 bytes (PowerPC74's 1 226 bytes fit on his G5); NVRAM holds ~910 bytes of settings now. Both run on the G5 in Terminal, where `sudo` asks for the admin password.
 
 ## Sources
 
