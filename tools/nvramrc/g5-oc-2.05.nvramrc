@@ -1,0 +1,42 @@
+\ Power Mac G5 dual 1.8 GHz (PowerMac7,2, Boot ROM 5.1.5f0)
+\ -> 2.048 GHz, 1.024 GHz bus. RAM patches at every boot; nothing
+\ is flashed. Based on PowerPC74's g5-oc-1.9.nvramrc (MacRumors).
+\ Needs: use-nvramrc?=true  boot-command="oc-2.05 mac-boot"
+\ Every write checks the old (stock) value first. If it differs,
+\ the write is skipped and "oc skip" is printed.
+hex
+: oc-w! ( new old addr -- )
+  dup w@ rot = if w! else 2drop ." oc skip " then ;
+: oc-l! ( new old addr -- )
+  dup l@ rot = if l! else 2drop ." oc skip " then ;
+: oc-prop ( name$ path$ -- addr len true | false )
+  find-package if get-package-property 0= else 2drop false then ;
+: oc-hwc ( -- path$ )
+  " /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" ;
+: oc-2.05
+  \ table row 0, 1.8 GHz entry: 58 32 40 32 -> 60 30 40 32
+  60304032 58324032 ff95d4b4 oc-l!
+  \ Mac OS X's full-speed clock bytes and its compare value
+  6030 5832 " platform-do-set-frequency-high" oc-hwc oc-prop
+  if + 2 - oc-w! else 2drop then
+  6030 5832 " platform-do-get-frequency" oc-hwc oc-prop
+  if + 2 - oc-w! else 2drop then
+  \ reported CPU and bus speed, both CPUs
+  7a120000 6b49d200 " clock-frequency" " /cpus/@0" oc-prop
+  if drop oc-l! else 2drop then
+  3d090000 35a4e900 " bus-frequency" " /cpus/@0" oc-prop
+  if drop oc-l! else 2drop then
+  3d090000 35a4e900 " config-bus-frequency" " /cpus/@0" oc-prop
+  if drop oc-l! else 2drop then
+  7a120000 6b49d200 " clock-frequency" " /cpus/@1" oc-prop
+  if drop oc-l! else 2drop then
+  3d090000 35a4e900 " bus-frequency" " /cpus/@1" oc-prop
+  if drop oc-l! else 2drop then
+  3d090000 35a4e900 " config-bus-frequency" " /cpus/@1" oc-prop
+  if drop oc-l! else 2drop then
+  \ slew Open Firmware itself to the patched entry before booting
+  oc-hwc open-dev ?dup if
+    >r " slew-init" r@ $call-method " slew-high" r@ $call-method
+    r> close-dev
+  then
+;

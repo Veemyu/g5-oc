@@ -300,6 +300,7 @@ Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz
 | `70-boot-2.05.of` | Run 23:40–23:43 (§20.3); from stock straight to `60 30` (2.048 GHz), 10 loops, 8 patches, `mac-boot` |
 | `80-skip-test.of` | Run 00:00–00:04 (§21.1): 2.058 GHz ceiling for every jump |
 | `82-try-2.3.of` | Run 00:05–00:06 (§21.3): 2.3 GHz requested, 2.06 GHz reached |
+| `90-ss-icp.of` | Generated (§22) |
 | `81-boot-2.05-from-60.of` | Generated (§21) |
 
 
@@ -735,6 +736,38 @@ Then `81-boot-2.05-from-60.of` (patches, `mac-boot`) if Mac OS X at 2.05 GHz is 
 - `6c 30` (2.304 GHz programmed, VCO 864 MHz): chip read back `ff 6c 30 56 f1 30 f0 c0 30` (LOCK 1); **10 loops at exactly 926 ms = 2.06 GHz**. No freeze.
 - Back to `60 30`: 931 ms ×5, chip `ff 60 30 …`.
 - So every request from 2.09 to 2.30 GHz lands on the same ~2.06 GHz. On this board, with the chip at ÷3, that's the hard ceiling; only ÷2 (§7.1, §15) would bring the VCO back into a range where higher speeds are possible.
+
+---
+
+## 22. Plan: spread spectrum and charge pump (2026-12-31 00:15)
+
+`90-ss-icp.of`, from the chip at `60 30` (2.048 GHz), RAM and chip only:
+1. Baseline: registers `ff 60 30 56 f1 30 f0 c0 30`, 3 loops (931 ms).
+2. **Spread spectrum off:** registers 0–1 = `bf 60` (§5.3 write path). `bf` clears only bit 6 (SS_ENABLE); bits 0–3 (REF and the three CPU clock outputs) stay on, bit 7 is the read-only LOCK. The datasheet calls enabling and disabling glitch-free. Then 10 loops. Expected: the same 931 ms (center spread keeps the average), but the VCO no longer swings ±0.25 % (to ~770 MHz, close to the ~772 MHz ceiling).
+3. **Ceiling without spread spectrum:** `62 30`, 10 loops. Shows whether the ~2.058 GHz ceiling moves without the modulation.
+4. **ICP tracking on** (register 8 = `b0`, the chip's power-up default; Apple sets `30`), 10 loops at `62 30`.
+5. **2× charge pump** (register 2 bit 7: `62 b0` into registers 1–2, same N/M), 10 loops. The datasheet ties both options to the PLL's bandwidth and slew rate, not to the VCO's range, so no change in the ceiling is expected. Unlike spread spectrum, they aren't documented as glitch-free.
+6. Restore: register 8 = `30`; back to `60 30` with `slew-high` (rewrites registers 1–2 as `60 30`); registers 0–1 = `ff 60` (spread spectrum on, as Apple sets it); 5 loops.
+
+Stops on any unexpected register value or loop time; a freeze means the power button (full off/on restores the chip, §5.4).
+
+---
+
+## 23. Plan: 2.05 GHz on every boot with nvramrc (not installed)
+
+Draft: `tools/nvramrc/g5-oc-2.05.nvramrc`, adapted from PowerPC74's `g5-oc-1.9.nvramrc`:
+- Defines `oc-2.05`; `boot-command` = `oc-2.05 mac-boot` runs it before every boot, after the device tree exists.
+- Patches the table entry **in place** (`ff95d4b4`: `58324032` → `60304032`), so `slew-init` points at it without moving the pointer. Then the same properties as `70-boot-2.05.of`: the full-speed bytes and the compare value (`5832` → `6030`), and clock/bus/config-bus frequency for **both** CPUs. Finally `slew-init` and `slew-high`.
+- Every write checks the stock value first and is skipped with `oc skip` otherwise (another ROM, or already patched).
+
+Steps (each only with approval):
+1. **Test in Open Firmware:** type the definitions through the console, run `oc-2.05`, check: no `oc skip`, registers `ff 60 30 …`, loops 931 ms, the patched properties. Then `mac-boot` and check Mac OS X (`sysctl`, G5 Sensors).
+2. **Install from Mac OS X** (Terminal on the G5; `sudo` asks for the admin password there): `nvram -p > ~/nvram-backup.txt`, then `sudo nvram nvramrc="$(cat g5-oc-2.05.nvramrc)"`, `sudo nvram "use-nvramrc?=true"`, `sudo nvram boot-command="oc-2.05 mac-boot"`.
+3. **Verify after a restart:** 2 048 000 000 / 1 024 000 000 in `sysctl`, 2.05 GHz in G5 Sensors, then a v3 run.
+
+Recovery: `sudo nvram "use-nvramrc?=false"` and `sudo nvram boot-command=mac-boot`; or at the `ok` prompt `setenv use-nvramrc? false`, `set-default boot-command`, `reset-all`; or Cmd-Option-P-R at the startup chime (also resets the startup disk choice).
+
+Caveats: the PRAM battery is weak (§2); if NVRAM is lost, the Mac simply boots at stock. With `nvramrc` active, every boot runs at 2.05 GHz, also when the Mac is cold or the fans are at their defaults; the tests so far ran at 1 500 rpm minimum fan speed (§20.4).
 
 ## Sources
 

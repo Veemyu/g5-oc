@@ -220,6 +220,53 @@ def skip_test():
     return out
 
 
+def chip_write(bytes_, start, why, expect, lo, hi, loops, label):
+    """Two-byte write at register `start` (bytes_ = (byte start, byte start+1)), check, time."""
+    b0, b1 = bytes_
+    return [
+        f"#! confirm clock chip: registers {start}-{start + 1} = {b0} {b1} ({why})",
+        f'{b1} {b0} 2 {start} " write-clk-bytes" obc $call-method',
+        "#! confirm read the clock-chip registers",
+        "#! multiline",
+        f"#! expect {expect}",
+        '" .clk-data" obc $call-method',
+    ] + sum(([f"#! note {label} loop {i}/{loops}", "#! timeout 30", f"#! range {lo} {hi}",
+              "decimal oct1 . hex"] for i in range(1, loops + 1)), [])
+
+
+def ss_icp():
+    out = [
+        "\\ Spread spectrum off, then the ceiling without it, then the two",
+        "\\ charge-pump options, then back to 60 30 with Apple's settings.",
+        "\\ Needs the chip at 60 30 (after 80/82). Register 0 bf keeps the",
+        "\\ REF and CPU outputs on (bits 0-3) and clears only spread spectrum.",
+        "hex",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        "#! expect ^60304032$", "ff95d4bc l@ .",
+        "#! confirm read the clock-chip registers (baseline)",
+        "#! multiline",
+        "#! expect ff 60 30 56 f1 30 f0 c0 30",
+        '" .clk-data" obc $call-method',
+    ] + timing("60 30 baseline", 0x60, 3)
+    out += chip_write(("bf", "60"), 0, "spread spectrum off", "[3b]f 60 30 56 f1 30 f0 c0 30",
+                      913, 950, 10, "60 30 without spread spectrum")
+    out += jump("62304032", "N 62 M 30, ceiling without spread spectrum", 3000, 880, 960, 10,
+                "[3b]f 62 30 56 f1 30 f0 c0 30")
+    out += chip_write(("c0", "b0"), 7, "ICP tracking on", "[3b]f 62 30 56 f1 30 f0 c0 b0",
+                      880, 960, 10, "62 30 with ICP tracking")
+    out += chip_write(("62", "b0"), 1, "charge pump 2x", "[3b]f 62 b0 56 f1 30 f0 c0 b0",
+                      880, 960, 10, "62 30 with 2x charge pump")
+    out += [
+        "#! confirm clock chip: registers 7-8 = c0 30 (ICP tracking off, as Apple sets it)",
+        '30 c0 2 7 " write-clk-bytes" obc $call-method',
+    ]
+    out += jump("60304032", "N 60 M 30, back; slew-high rewrites 1-2 as 60 30", 3000, 913, 950, 5,
+                "[3b]f 60 30 56 f1 30 f0 c0 30")
+    out += chip_write(("ff", "60"), 0, "spread spectrum on, as Apple sets it",
+                      "ff 60 30 56 f1 30 f0 c0 30", 913, 950, 5, "60 30 back to Apple's settings")
+    return out
+
+
 def write(name, lines):
     with open(os.path.join(HERE, name), "w") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -249,6 +296,7 @@ if __name__ == "__main__":
              "[7f]f 6c 30 56 f1 30 f0 c0 30")
       + jump("60304032", "N 60 M 30, 2.048 GHz, back to the tested step", 3000, 913, 950, 5,
              "ff 60 30 56 f1 30 f0 c0 30"))
+    write("90-ss-icp.of", ss_icp())
     write("81-boot-2.05-from-60.of", boot(0x60, 2048000000, 1024000000, [
         "\\ After 80-skip-test.of (chip at 60 30): the 8 property patches",
         "\\ for 2.048 GHz / 1.024 GHz bus, one loop, mac-boot. RAM only.",

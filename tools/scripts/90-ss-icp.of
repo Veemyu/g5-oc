@@ -1,0 +1,285 @@
+\ Spread spectrum off, then the ceiling without it, then the two
+\ charge-pump options, then back to 60 30 with Apple's settings.
+\ Needs the chip at 60 30 (after 80/82). Register 0 bf keeps the
+\ REF and CPU outputs on (bits 0-3) and clears only spread spectrum.
+hex
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! expect ^60304032$
+ff95d4bc l@ .
+#! confirm read the clock-chip registers (baseline)
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note 60 30 baseline loop 1/3, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 baseline loop 2/3, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 baseline loop 3/3, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! confirm clock chip: registers 0-1 = bf 60 (spread spectrum off)
+60 bf 2 0 " write-clk-bytes" obc $call-method
+#! confirm read the clock-chip registers
+#! multiline
+#! expect [3b]f 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note 60 30 without spread spectrum loop 1/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 2/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 3/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 4/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 5/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 6/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 7/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 8/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 9/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 without spread spectrum loop 10/10
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! confirm RAM: slot ff95d4bc = 62304032 (N 62 M 30, ceiling without spread spectrum)
+62304032 ff95d4bc l!
+#! expect ^62304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 62 30 (N 62 M 30, ceiling without spread spectrum)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect [3b]f 62 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 62 M 30, ceiling without spread spectrum loop 1/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 2/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 3/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 4/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 5/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 6/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 7/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 8/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 9/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, ceiling without spread spectrum loop 10/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect [3b]f 62 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! confirm clock chip: registers 7-8 = c0 b0 (ICP tracking on)
+b0 c0 2 7 " write-clk-bytes" obc $call-method
+#! confirm read the clock-chip registers
+#! multiline
+#! expect [3b]f 62 30 56 f1 30 f0 c0 b0
+" .clk-data" obc $call-method
+#! note 62 30 with ICP tracking loop 1/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 2/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 3/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 4/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 5/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 6/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 7/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 8/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 9/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with ICP tracking loop 10/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! confirm clock chip: registers 1-2 = 62 b0 (charge pump 2x)
+b0 62 2 1 " write-clk-bytes" obc $call-method
+#! confirm read the clock-chip registers
+#! multiline
+#! expect [3b]f 62 b0 56 f1 30 f0 c0 b0
+" .clk-data" obc $call-method
+#! note 62 30 with 2x charge pump loop 1/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 2/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 3/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 4/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 5/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 6/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 7/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 8/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 9/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note 62 30 with 2x charge pump loop 10/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! confirm clock chip: registers 7-8 = c0 30 (ICP tracking off, as Apple sets it)
+30 c0 2 7 " write-clk-bytes" obc $call-method
+#! confirm RAM: slot ff95d4bc = 60304032 (N 60 M 30, back; slew-high rewrites 1-2 as 60 30)
+60304032 ff95d4bc l!
+#! expect ^60304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 60 30 (N 60 M 30, back; slew-high rewrites 1-2 as 60 30)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect [3b]f 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 60 M 30, back; slew-high rewrites 1-2 as 60 30 loop 1/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, back; slew-high rewrites 1-2 as 60 30 loop 2/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, back; slew-high rewrites 1-2 as 60 30 loop 3/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, back; slew-high rewrites 1-2 as 60 30 loop 4/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, back; slew-high rewrites 1-2 as 60 30 loop 5/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect [3b]f 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! confirm clock chip: registers 0-1 = ff 60 (spread spectrum on, as Apple sets it)
+60 ff 2 0 " write-clk-bytes" obc $call-method
+#! confirm read the clock-chip registers
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note 60 30 back to Apple's settings loop 1/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 back to Apple's settings loop 2/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 back to Apple's settings loop 3/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 back to Apple's settings loop 4/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note 60 30 back to Apple's settings loop 5/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
