@@ -1,0 +1,134 @@
+\ After 80-skip-test.of (chip at 60 30): the 8 property patches
+\ for 2.048 GHz / 1.024 GHz bus, one loop, mac-boot. RAM only.
+hex
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! expect ^60304032$
+ff95d4bc l@ .
+#! confirm read the clock-chip registers (before the patches)
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! depth 2
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" find-package
+#! depth 1
+#! expect ^(-1|ffffffff)$
+.
+value oc-hwp
+#! depth 3
+" platform-do-set-frequency-high" oc-hwp get-package-property
+#! depth 2
+#! expect ^0$
+.
++ 2 - value oc-fhi
+#! expect ^5832$
+oc-fhi w@ .
+#! confirm patch Mac OS X's full-speed clock bytes 5832 -> 6030
+6030 oc-fhi w!
+#! expect ^6030$
+oc-fhi w@ .
+#! depth 3
+" platform-do-get-frequency" oc-hwp get-package-property
+#! depth 2
+#! expect ^0$
+.
++ 2 - value oc-fgf
+#! expect ^5832$
+oc-fgf w@ .
+#! confirm patch the full-speed compare value 5832 -> 6030
+6030 oc-fgf w!
+#! expect ^6030$
+oc-fgf w@ .
+#! depth 2
+" /cpus/@0" find-package
+#! depth 1
+#! expect ^(-1|ffffffff)$
+.
+value oc-c0
+#! depth 3
+" clock-frequency" oc-c0 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c0cf
+#! expect ^6b49d200$
+oc-c0cf l@ .
+#! confirm patch /cpus/@0 clock-frequency 6b49d200 -> 7a120000
+7a120000 oc-c0cf l!
+#! expect ^7a120000$
+oc-c0cf l@ .
+#! depth 3
+" bus-frequency" oc-c0 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c0bf
+#! expect ^35a4e900$
+oc-c0bf l@ .
+#! confirm patch /cpus/@0 bus-frequency 35a4e900 -> 3d090000
+3d090000 oc-c0bf l!
+#! expect ^3d090000$
+oc-c0bf l@ .
+#! depth 3
+" config-bus-frequency" oc-c0 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c0cb
+#! expect ^35a4e900$
+oc-c0cb l@ .
+#! confirm patch /cpus/@0 config-bus-frequency 35a4e900 -> 3d090000
+3d090000 oc-c0cb l!
+#! expect ^3d090000$
+oc-c0cb l@ .
+#! depth 2
+" /cpus/@1" find-package
+#! depth 1
+#! expect ^(-1|ffffffff)$
+.
+value oc-c1
+#! depth 3
+" clock-frequency" oc-c1 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c1cf
+#! expect ^6b49d200$
+oc-c1cf l@ .
+#! confirm patch /cpus/@1 clock-frequency 6b49d200 -> 7a120000
+7a120000 oc-c1cf l!
+#! expect ^7a120000$
+oc-c1cf l@ .
+#! depth 3
+" bus-frequency" oc-c1 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c1bf
+#! expect ^35a4e900$
+oc-c1bf l@ .
+#! confirm patch /cpus/@1 bus-frequency 35a4e900 -> 3d090000
+3d090000 oc-c1bf l!
+#! expect ^3d090000$
+oc-c1bf l@ .
+#! depth 3
+" config-bus-frequency" oc-c1 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c1cb
+#! expect ^35a4e900$
+oc-c1cb l@ .
+#! confirm patch /cpus/@1 config-bus-frequency 35a4e900 -> 3d090000
+3d090000 oc-c1cb l!
+#! expect ^3d090000$
+oc-c1cb l@ .
+#! note 2.048 GHz before boot loop 1/1, expect about 931 ms
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+obc close-dev
+#! note mac-boot never answers 'ok': the client's timeout STOP here is expected
+#! timeout 20
+#! confirm BOOT Mac OS X (mac-boot) at 2.048 GHz
+mac-boot

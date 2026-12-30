@@ -297,7 +297,8 @@ Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz
 | `63`–`65` (2.133–2.197 GHz) | **Not run**: no gain above the saturation point |
 | `66-back-to-5e.of` | Run 21:50; back to 2.006 GHz |
 | `60-boot-2.0.of` | Run 21:50–21:52; all 8 patches guarded and read back; Mac OS X booted at 2.006 GHz (§18) |
-| `70-boot-2.05.of` | Generated (§20 step 3); from stock straight to `60 30` (2.048 GHz), 10 loops, 8 patches, `mac-boot` |
+| `70-boot-2.05.of` | Run 23:40–23:43 (§20.3); from stock straight to `60 30` (2.048 GHz), 10 loops, 8 patches, `mac-boot` |
+| `80-skip-test.of`, `81-boot-2.05-from-60.of` | Generated (§21) |
 
 
 ## 13. Plan: Mac OS X at 1.9 GHz
@@ -673,6 +674,40 @@ Each loop is one assembly block with fixed registers (`tools/gen_vtest.py`), 12 
 - **1 850 + 1 855 passes, 0 mismatches**, same reference hash on both CPUs, 2.01 GHz throughout. 11 of 72 chains end at a fixed point (v2: 15).
 - **Power: CPU A 84.4–85.4 W (59–60 A), CPU B 74.3–75.7 W** at 1.43 V; v1 had 79.8 / 70.3 W. Fans 1 500 rpm, CPU A max 51.8 °C, B 50.4 °C.
 - An undisturbed pass reached 14.2–15.1 GFLOPS (15.7 cycles per body of 48 instructions).
+
+### 20.3 Result: Mac OS X 10.4.11 at 2.048 GHz (*verified*, `tools/logs/ofw-20261230-234007.log`)
+
+- `70-boot-2.05.of` 23:40–23:43, straight from stock (`ff 40 32 …`, 1456 ms): slot `60304032`, pointer, `slew-high` → chip `ff 60 30 56 f1 30 f0 c0 30`; **10 loops at exactly 931 ms**; all 8 patches guarded against stock and read back (`6030` ×2, `7a120000` ×2, `3d090000` ×4); `mac-boot` 23:43:07, SSH answered 23:43:31.
+- `sysctl`: `hw.cpufrequency` 2 048 000 000, `hw.busfrequency` 1 024 000 000. G5 Sensors (timed): cores **2.05 GHz**, bus 1.03 GHz, clock chip 256 MHz, ×8 and ×2.
+- Idle 40 s after boot: CPU A 39.1 °C / 31.8 W, B 37.1 °C / 24.5 W.
+
+### 20.4 Result: power virus v3 for 10 minutes at 2.048 GHz (*verified*, 23:44:34–23:54:34, `tools/logs/pburn3-2.05-20261230-2344.log`)
+
+- **3 853 + 3 860 passes, 0 mismatches.** Both CPUs logged the same reference hash as at 2.006 GHz (`665823d96a8367d6`), so the results at 2.048 GHz are bit-identical to those at the lower clock.
+- Timed speed 2.05 GHz throughout. **CPU A 84.2–87.3 W (61 A)**, max 53.0 °C; **CPU B 75–77 W**, max 51.6 °C; fans 1 500 rpm.
+
+---
+
+## 21. Plan: skip test, is ~2.06 GHz a real ceiling? (2026-12-30 23:55)
+
+In the ladder (§17) the clock followed exactly up to `60 30` and stalled at ~2.06 GHz for `62 30`, reached one step at a time. What could cause that:
+
+| Hypothesis | What the test shows |
+|---|---|
+| Register/bit problem | Already ruled out: the chip read back `62 30`; N has 7 bits and M 6, so nothing is truncated (byte 1 bit 7, PLL bypass, stays 0 for N < 0x80) |
+| Slew not finished when timed | With a 10 s settle, `62 30` would reach 912 ms |
+| CY28508 VCO tops out (~770 MHz) | ~2.06 GHz again for any encoding of a higher target; byte 0 bit 7 (LOCK) may read 0 |
+| CPU PLL tops out | ~2.06 GHz again, while the chip still reports LOCK |
+| No real ceiling | 2.15 GHz reached (~885 ms), or a freeze |
+
+`80-skip-test.of` (RAM and chip only; the power button undoes everything):
+1. Stock checks, timing words, `slew-init`.
+2. From stock **straight to `65 30`** (2.155 GHz programmed, VCO 808 MHz), 3 s settle, registers incl. LOCK, 10 loops (range 850–1000 ms: accepts both outcomes).
+3. **Same target as `54 28`** (2.151 GHz, VCO 806 MHz): a different N/M encoding.
+4. **`62 30` with a 10 s settle**, 10 loops.
+5. Back to `60 30` (2.048 GHz), 5 loops at 931 ms.
+
+Then `81-boot-2.05-from-60.of` (patches, `mac-boot`) if Mac OS X at 2.05 GHz is wanted again.
 
 ## Sources
 

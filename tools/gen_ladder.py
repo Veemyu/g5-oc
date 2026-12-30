@@ -171,6 +171,55 @@ def boot_direct(n, cpu, bus):
     return boot(n, cpu, bus, head)
 
 
+def jump(entry, label, settle_ms, lo, hi, loops, chip, first=False):
+    """Write a 4-byte entry into the slot, slew, wait, read the chip, time it."""
+    point = [
+        "#! confirm RAM: point n-m-adr (ff95d728) at ff95d4bc",
+        "ff95d4bc ff95d728 l!",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+    ] if first else []
+    return [
+        f"#! confirm RAM: slot ff95d4bc = {entry} ({label})",
+        f"{entry} ff95d4bc l!",
+        f"#! expect ^{entry}$", "ff95d4bc l@ .",
+    ] + point + [
+        f"#! confirm Apple's slew-high to {entry[:2]} {entry[2:4]} ({label})",
+        '" slew-high" obc $call-method',
+        f"#! note settle {settle_ms} ms after the slew",
+        "#! timeout 30",
+        f"decimal {settle_ms} ms hex",
+        "#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)",
+        "#! multiline",
+        f"#! expect {chip}",
+        '" .clk-data" obc $call-method',
+    ] + sum(([f"#! note {label} loop {i}/{loops}", "#! timeout 30", f"#! range {lo} {hi}",
+              "decimal oct1 . hex"] for i in range(1, loops + 1)), []) + [
+        "#! confirm read the clock-chip registers again",
+        "#! multiline",
+        f"#! expect {chip}",
+        '" .clk-data" obc $call-method',
+    ]
+
+
+def skip_test():
+    head = [l for l in setup() if not l.startswith("\\")]
+    cut = head.index("59304032 ff95d4bc l!") - 1
+    out = [
+        "\\ Skip test: from stock straight to 65 30 (2.155 GHz programmed), then the",
+        "\\ same target as 54 28, then 62 30 with a 10 s settle, then back to 60 30",
+        "\\ (2.048 GHz). Wide timing ranges: the point is to see where the clock lands.",
+    ] + head[:cut]
+    out += jump("65304032", "N 65 M 30, 2.155 GHz programmed", 3000, 850, 1000, 10,
+                "[7f]f 65 30 56 f1 30 f0 c0 30", first=True)
+    out += jump("54284032", "N 54 M 28, 2.151 GHz programmed", 3000, 850, 1000, 10,
+                "[7f]f 54 28 56 f1 30 f0 c0 30")
+    out += jump("62304032", "N 62 M 30, 2.091 GHz programmed, long settle", 10000, 880, 960, 10,
+                "[7f]f 62 30 56 f1 30 f0 c0 30")
+    out += jump("60304032", "N 60 M 30, 2.048 GHz, back to the tested step", 3000, 913, 950, 5,
+                "ff 60 30 56 f1 30 f0 c0 30")
+    return out
+
+
 def write(name, lines):
     with open(os.path.join(HERE, name), "w") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -189,3 +238,11 @@ if __name__ == "__main__":
         prev = n
     write("66-back-to-5e.of", back(0x5e, 0x62))
     write("70-boot-2.05.of", boot_direct(0x60, 2048000000, 1024000000))
+    write("80-skip-test.of", skip_test())
+    write("81-boot-2.05-from-60.of", boot(0x60, 2048000000, 1024000000, [
+        "\\ After 80-skip-test.of (chip at 60 30): the 8 property patches",
+        "\\ for 2.048 GHz / 1.024 GHz bus, one loop, mac-boot. RAM only.",
+        "hex",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        "#! expect ^60304032$", "ff95d4bc l@ .",
+    ]))

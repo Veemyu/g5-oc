@@ -1,0 +1,237 @@
+\ Skip test: from stock straight to 65 30 (2.155 GHz programmed), then the
+\ same target as 54 28, then 62 30 with a 10 s settle, then back to 60 30
+\ (2.048 GHz). Wide timing ranges: the point is to see where the clock lands.
+hex
+#! confirm opens the clock-chip node (handle 'obc')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value obc
+#! expect ^[1-9a-f][0-9a-f]+$
+obc .
+#! confirm read: must be stock
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! expect ^ff95d4b4$
+ff95d728 l@ .
+#! expect ^deadbeef$
+ff95d4bc l@ .
+#! note timing words: 10^8 loop passes; a wrong count adds 10000 ms
+: oct0 0 5f5e100 0 do 1+ loop 5f5e100 <> 2710 and ;
+: oct1 get-msecs oct0 get-msecs rot - + ;
+#! note expect about 1457 ms (stock Reduced, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal oct1 . hex
+#! confirm Apple's slew-init (before re-pointing; it recomputes n-m-adr)
+" slew-init" obc $call-method
+#! confirm RAM: slot ff95d4bc = 65304032 (N 65 M 30, 2.155 GHz programmed)
+65304032 ff95d4bc l!
+#! expect ^65304032$
+ff95d4bc l@ .
+#! confirm RAM: point n-m-adr (ff95d728) at ff95d4bc
+ff95d4bc ff95d728 l!
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! confirm Apple's slew-high to 65 30 (N 65 M 30, 2.155 GHz programmed)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect [7f]f 65 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 65 M 30, 2.155 GHz programmed loop 1/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 2/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 3/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 4/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 5/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 6/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 7/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 8/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 9/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 65 M 30, 2.155 GHz programmed loop 10/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect [7f]f 65 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! confirm RAM: slot ff95d4bc = 54284032 (N 54 M 28, 2.151 GHz programmed)
+54284032 ff95d4bc l!
+#! expect ^54284032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 54 28 (N 54 M 28, 2.151 GHz programmed)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect [7f]f 54 28 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 54 M 28, 2.151 GHz programmed loop 1/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 2/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 3/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 4/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 5/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 6/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 7/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 8/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 9/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! note N 54 M 28, 2.151 GHz programmed loop 10/10
+#! timeout 30
+#! range 850 1000
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect [7f]f 54 28 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! confirm RAM: slot ff95d4bc = 62304032 (N 62 M 30, 2.091 GHz programmed, long settle)
+62304032 ff95d4bc l!
+#! expect ^62304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 62 30 (N 62 M 30, 2.091 GHz programmed, long settle)
+" slew-high" obc $call-method
+#! note settle 10000 ms after the slew
+#! timeout 30
+decimal 10000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect [7f]f 62 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 1/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 2/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 3/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 4/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 5/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 6/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 7/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 8/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 9/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! note N 62 M 30, 2.091 GHz programmed, long settle loop 10/10
+#! timeout 30
+#! range 880 960
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect [7f]f 62 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! confirm RAM: slot ff95d4bc = 60304032 (N 60 M 30, 2.048 GHz, back to the tested step)
+60304032 ff95d4bc l!
+#! expect ^60304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 60 30 (N 60 M 30, 2.048 GHz, back to the tested step)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 1/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 2/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 3/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 4/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 5/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
