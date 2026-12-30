@@ -64,7 +64,7 @@ if anything differs; the addresses are for Boot ROM 5.1.5f0.
 | [FINDINGS.md](FINDINGS.md) | Everything measured: clock chip, Boot ROM, tests, open questions |
 | [tools/README.md](tools/README.md) | The echo-checked Open Firmware console and the Boot ROM tools |
 | [tools/scripts/](tools/scripts/) | Open Firmware scripts, numbered in the order they were used |
-| [tools/](tools/) | Stress tests for Mac OS X: `g5-load-test.sh` (MD5), `g5-vburn` (FPU/AltiVec), `g5-pburn` (power virus) |
+| [tools/](tools/) | Stress tests for Mac OS X: `g5-load-test.sh` (MD5), `g5-vburn` (FPU/AltiVec), `g5-pburn` (power virus), `g5-mburn` (RAM and processor bus) |
 
 Temperatures, power and the real clock speed were read with
 [G5 Sensors](https://github.com/Veemyu/G5-sensors).

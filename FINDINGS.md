@@ -584,7 +584,7 @@ Tool: `tools/g5-vburn.c` + `tools/g5-vburn.sh`, the Power Mac equivalent of Linp
 - From 22:19 the CPU fans were held at about 3 000 rpm (minimum speed set in G5 Sensors), later 1 500 rpm. The CPUs settled at about 44 °C.
 - **CPU A vs B:** at the same voltage (1.43/1.44 V) A drew 54.3 A and B 45.7 A (22:15). The 12 V input currents agree (8.7 / 7.0 A). The gap was about the same at idle (42.5 vs 33.2 A, §14.2), so it is static: leakage that differs from chip to chip. Cooling by ~20 °C lowered A by 4.3 W but B by only 1.8 W, so A has more of that temperature-dependent leakage (*inference*).
 
-### 19.2 Power virus `tools/g5-pburn.c` (built, not run yet)
+### 19.2 Power virus v1 (`tools/g5-pburn.c` as of commit `1202813`)
 
 A register/L1-only loop that keeps every unit busy each cycle: 24 `fnmsub` chains (both FPUs), 12 `vnmsubfp` chains (AltiVec float), 2 `vperm` on L1 loads, an xorshift chain with L1 loads. Each chain runs x → 2 − x², so one wrong bit spreads; every pass restarts from the same seeds and must end in the same hash. The compiled loop is 57 instructions with no spills: about 14 cycles at 4 dispatched instructions per cycle, so the FPUs and the AltiVec float unit are ~86 % busy. Only to be run with the CPU fans raised first.
 
@@ -600,6 +600,22 @@ Run plan (approved 22:38): 5 minutes on both CPUs at 2.006 GHz, CPU fans held at
   - **16 of 72 chains got stuck** at −2: under rounding, x → 2 − x² can hit 0 → 2 → −2, and −2 maps to itself. Those chains still execute, but with constant operands (less switching, less power). A constant slightly below 2 (e.g. 1.99) has no such absorbing value. Stuck chains still catch a flipped bit (it knocks them off −2).
 
 ---
+
+
+### 19.4 Plan: power virus v2 and a RAM/bus test (built, not run yet)
+
+**Power virus v2** (`tools/g5-pburn.c`, v1 is in git history):
+- Fixes both findings of 19.3. The loop body is 12 dispatch groups of exactly `fnmsub`, `fnmsub`, `vnmsubfp`, `vperm`, written as inline assembly so the compiler can't reorder it. The compiled loop is verified to be those 48 instructions plus `bdnz`, with no spills.
+- The constant is 1.99 instead of 2, so no chain can get stuck. The log now counts chains at a fixed point (expected 0).
+- Target 12 cycles per body, about 24 GFLOPS per CPU (v1: 17.1 cycles, 16.9 GFLOPS).
+- Run: 5 minutes on both CPUs, fans at 1 500 rpm, monitoring every 10 s. Stop on a mismatch, ≥ 65 °C, ≥ 100 W per CPU, or a lost SSH answer.
+
+**RAM/bus test** (`tools/g5-mburn.c`, `tools/g5-mburn.sh`):
+- Why: at 2.006 GHz the processor bus and the U3's CPU side run 11 % above stock. CPU power can't show this. Only the MD5 test moved much data over the bus, reading the same 64 MB file again and again; nothing has written and checked patterns across a large part of the RAM yet.
+- Per pass on a buffer far larger than the 512 KB L2: write an address-dependent pattern, check it and write its complement (moving inversion), check the complement at random 128-byte lines (no prefetching; every access misses the L2 and opens a new DRAM row), check it again sequentially. The pattern changes every pass. All accesses are 16-byte AltiVec loads and stores.
+- Run: 2 processes × 448 MB (free memory: 1.28 GB, page-outs 0), 15 minutes, monitoring every 30 s: errors, GB/s, CPU and U3 temperatures, page-outs. Stop on any error, ≥ 65 °C, lost SSH, or rising page-outs (the test would then measure the disk).
+- A user-space test only covers the pages the system gives it; it checks the memory path at the overclock, it isn't a full DIMM test. For that, Memtest OS X in single-user mode.
+- If either test reports errors, the next step is the same run at stock 1.8 GHz, to tell a test bug from an overclock error.
 
 ## Sources
 
