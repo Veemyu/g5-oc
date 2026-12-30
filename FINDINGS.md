@@ -300,7 +300,7 @@ Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz
 | `70-boot-2.05.of` | Run 23:40–23:43 (§20.3); from stock straight to `60 30` (2.048 GHz), 10 loops, 8 patches, `mac-boot` |
 | `80-skip-test.of` | Run 00:00–00:04 (§21.1): 2.058 GHz ceiling for every jump |
 | `82-try-2.3.of` | Run 00:05–00:06 (§21.3): 2.3 GHz requested, 2.06 GHz reached |
-| `90-ss-icp.of` | Generated (§22) |
+| `90-ss-icp.of` | Run 00:15–00:19 (§22.1): no effect on the ceiling |
 | `81-boot-2.05-from-60.of` | Generated (§21) |
 
 
@@ -750,6 +750,22 @@ Then `81-boot-2.05-from-60.of` (patches, `mac-boot`) if Mac OS X at 2.05 GHz is 
 6. Restore: register 8 = `30`; back to `60 30` with `slew-high` (rewrites registers 1–2 as `60 30`); registers 0–1 = `ff 60` (spread spectrum on, as Apple sets it); 5 loops.
 
 Stops on any unexpected register value or loop time; a freeze means the power button (full off/on restores the chip, §5.4).
+
+### 22.1 Result (*verified*, 2026-12-31 00:15–00:19, `tools/logs/ofw-20261231-000038.log`)
+
+| Step | Registers read back | Loops (ms) |
+|---|---|---|
+| baseline `60 30` | `ff 60 30 56 f1 30 f0 c0 30` | 930–931 ×3 |
+| spread spectrum off | `bf 60 30 …` (LOCK 1, SS 0) | 930–931 ×10 |
+| ceiling `62 30`, no SS | `bf 62 30 …` | 926–927 ×10 |
+| + ICP tracking on | `bf 62 30 56 f1 30 f0 c0 b0` | 926–928 ×10 |
+| + 2× charge pump | `bf 62 b0 56 f1 30 f0 c0 b0` | 926–927 ×10 |
+| back to `60 30`, register 8 `30` | `bf 60 30 …` | 930–931 ×5 |
+| spread spectrum on again | `ff 60 30 56 f1 30 f0 c0 30` | 930–931 ×10 |
+
+- All writes landed exactly as intended, without a glitch or freeze.
+- **None of them moves the ceiling:** 926–927 ms (2.058 GHz) with and without spread spectrum and with both charge-pump options. They change how the clock chip's PLL regulates, not how fast its VCO can go, which fits the clock chip's VCO maximum as the limit (*inference*).
+- Spread spectrum off doesn't change the average speed at `60 30` (931 ms either way); it only removes the ±0.25 % swing. Kept on, as Apple sets it, since both ways were stable.
 
 ---
 
