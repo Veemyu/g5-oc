@@ -37,6 +37,8 @@ All *verified* (`.properties`, `ioreg`, `system_profiler`):
 | CPU 1 in Open Firmware | `state stopped`; only CPU 0 runs |
 | Voltage control | `i2c-cpu-voltage@30` and `@32`, one per CPU; `set-voltage` always switches both (§3) |
 | Internal modem | Fitted (`/dev/cu.modem`); the ESCC serial port is used by it |
+| Memory | 1.5 GB: J11/J12 2 × 256 MB, J13/J14 2 × 512 MB, PC3200U-30330; J41–J44 empty. `hw.optional.64bitops` 1 |
+| Memory rules (Developer Note, *verified*) | 8 slots, max 8 GB (8 × 1 GB); unbuffered, non-ECC PC3200, 2.5 V, ≤ 2 inch high; pairs of the same size, filled from J11/J12 upward. Devices of 64–512 Mbit only, so a 1 GB DIMM must be 16 chips of 512 Mbit (two banks); 1 GB DIMMs made of 1 Gbit chips are outside the spec |
 | PRAM battery | Probably weak or dead (log dates "Jan 1"); replacement on order. It doesn't affect the clock-chip results (§5.4) |
 
 ---
@@ -603,9 +605,10 @@ Run plan (approved 22:38): 5 minutes on both CPUs at 2.006 GHz, CPU fans held at
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
 
-- Apple Boot ROM updaters (links from the MacRumors list "PowerPC Mac Firmware / Boot ROM Updates"): `https://download.info.apple.com/Mac_OS_X/061-0869.20031215.5g5G3/G5FirmwareUpdate.dmg`, `https://download.info.apple.com/Mac_OS_X/061-1469.20040927.MG5fW2/PMG5UniFWU5.1.5f2.dmg`; copies and extracted images in `research/rom/`
+- Apple Boot ROM updaters (links from the MacRumors list [PowerPC Mac Firmware / Boot ROM Updates](https://forums.macrumors.com/threads/powerpc-mac-firmware-boot-rom-updates.2285855/), started by AphoticD): `https://download.info.apple.com/Mac_OS_X/061-0869.20031215.5g5G3/G5FirmwareUpdate.dmg`, `https://download.info.apple.com/Mac_OS_X/061-1469.20040927.MG5fW2/PMG5UniFWU5.1.5f2.dmg`; copies and extracted images in `research/rom/`
 - CY28508 datasheet (Cypress 38-07534 Rev. \*F): `research/cy28508.pdf`
 - Apple Power Mac G5 Developer Note, November 2003: `research/devnote-nov03.pdf`
-- PowerPC74 (James Lyons), MacRumors "Overclocking the G5 CPU", page 12, and his write-up: `research/writeup.txt`
-- Linux `pmac64-cpufreq.c`: `research/linux-pmac64-cpufreq.c`
+- PowerPC74 (James Lyons), MacRumors [Overclocking the G5 CPU](https://forums.macrumors.com/threads/overclocking-the-g5-cpu.2363051/), page 12, post #284: write-up "Overclocking a Power Mac G5 1.6 GHz to 1.9 GHz" and `g5-oc-1.9.nvramrc` (the method this project ports): `research/writeup.txt`, `research/nvramrc/`
+- Same thread: NethercraftMC5608 (Linux cpufreq driver slews the `i2c-hwclock` on PowerMac7,2/7,3; PS3 reference-clock precedent by Nascar1243 and Sage), Nullcaller (G5 clock, PLL and bus-slewing analysis), DearthnVader (bus clock sets the CPU speed; slewing), simie (thread starter, datasheet research), doscore (resistor-mod attempt): `research/posts.json`, `research/mr-p*.txt`
+- Linux `pmac64-cpufreq.c` (Benjamin Herrenschmidt, Markus Demleitner): `research/linux-pmac64-cpufreq.c`
 - EveryMac: Power Mac G5 1.8 DP and 2.0 DP (PCI-X): `research/everymac-*.txt`

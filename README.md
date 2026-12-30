@@ -69,8 +69,33 @@ if anything differs; the addresses are for Boot ROM 5.1.5f0.
 Temperatures, power and the real clock speed were read with
 [G5 Sensors](https://github.com/Veemyu/G5-sensors).
 
-Thanks to PowerPC74 for the original Open Firmware clock method in the MacRumors
-thread [Overclocking the G5 CPU](https://forums.macrumors.com/threads/overclocking-the-g5-cpu.2363051/).
+## Thanks
+
+This project stands on the MacRumors thread
+[Overclocking the G5 CPU](https://forums.macrumors.com/threads/overclocking-the-g5-cpu.2363051/).
+Kudos to:
+
+- **PowerPC74** (James Lyons) for the first software overclock of a G5 in the
+  thread: a 1.6 GHz PowerMac7,2 at 1.9 GHz by patching Open Firmware's clock
+  table and device tree in RAM, over Open Firmware's telnet console. He found
+  the CY28508 clock chip and shared a write-up and an `nvramrc` script
+  ([page 12, post #284](https://forums.macrumors.com/threads/overclocking-the-g5-cpu.2363051/page-12)).
+  This project ports his method to Boot ROM 5.1.5f0 and a dual 1.8.
+- **NethercraftMC5608** for pointing to the Linux cpufreq driver, which changes
+  the speed of the PowerMac7,2 by slewing its I²C clock chip, and to the PS3
+  precedent of raising the reference clock (by Nascar1243 and Sage).
+- **Nullcaller** for the deep dive into how the G5's clocks, PLLs and bus slewing
+  work, which got the thread going again in 2025.
+- **DearthnVader** for spotting early on that the bus clock sets the CPU speed,
+  and that slewing switches between Reduced and full speed.
+- **simie** for starting the thread in 2022 and digging through datasheets for
+  over a year, and **doscore** for trying the resistor mod on a real board, which
+  showed how risky the hardware route is.
+- **AphoticD** and everyone keeping the MacRumors list
+  [PowerPC Mac Firmware / Boot ROM Updates](https://forums.macrumors.com/threads/powerpc-mac-firmware-boot-rom-updates.2285855/),
+  whose links led to Apple's Boot ROM images.
+- Benjamin Herrenschmidt and Markus Demleitner for the Linux `pmac64-cpufreq`
+  driver, a reference for how Apple slews the clock.
 
 ## License
 
