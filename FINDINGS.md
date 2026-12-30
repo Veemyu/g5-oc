@@ -770,7 +770,7 @@ Stops on any unexpected register value or loop time; a freeze means the power bu
 
 ---
 
-## 23. Plan: 2.05 GHz on every boot with nvramrc (not installed)
+## 23. Plan: 2.05 GHz on every boot with nvramrc (installed 2026-12-31, §23.2)
 
 Draft: `tools/nvramrc/g5-oc-2.05.nvramrc`, adapted from PowerPC74's `g5-oc-1.9.nvramrc`:
 - Defines `oc-2.05`; `boot-command` = `oc-2.05 mac-boot` runs it before every boot, after the device tree exists.
@@ -795,6 +795,13 @@ Caveats: the PRAM battery is weak (§2); if NVRAM is lost, the Mac simply boots 
 - `mac-boot` 00:23:36, SSH 00:24:00: `sysctl` 2 048 000 000 / 1 024 000 000, G5 Sensors 2.05 GHz / 1.02 GHz / 256 MHz.
 - NVRAM untouched: `use-nvramrc?` false, `boot-command` `mac-boot`. Installing is step 2 of §23.
 - Install helpers: `tools/nvramrc/install.sh` (backs up `nvram -p`, stores the script without comment lines and indentation, sets `use-nvramrc?` and `boot-command`) and `uninstall.sh`. The stored text is identical to the tested definitions, 1 195 bytes (PowerPC74's 1 226 bytes fit on his G5); NVRAM holds ~910 bytes of settings now. Both run on the G5 in Terminal, where `sudo` asks for the admin password.
+
+### 23.2 Result: installed, active after restart (*verified*, 2026-12-31 00:27–00:29)
+
+- The user ran `install.sh` on the G5 (backup `~/nvram-backup-20261231-002717.txt`) and restarted. Mac OS X came up at **2.048 GHz** without the console: `sysctl` 2 048 000 000 / 1 024 000 000, `use-nvramrc?` true, `boot-command` `oc-2.05 mac-boot`. G5 Sensors showed 1.31 GHz at that moment: Mac OS X had slewed to Reduced while idle (`dps 1`); rated 2.05 GHz.
+- **NVRAM use:** `nvramrc` is 1 195 bytes of text (1 204 with its name), plus ~50 bytes for the two settings. All Open Firmware settings together (`nvram -p`) went from 910 to 2 112 bytes.
+- **NVRAM size:** the device node `nvram@0,fff04000` has `#bytes` `0x2000`: an **8 KB** image, kept in the Boot ROM flash at `fff04000` in a 16 KB region (the ROM's `nv` section, §15.1; most likely two 8 KB banks the flash driver alternates, *inference*).
+- How the space is managed (detokenized ROM, *verified*): Open Firmware stores each setting as `name=value` plus a 0 byte in its partition (`add2part`); when the partition is full it grows into the free-space partition (`find-part-space`, `expand-part`) and otherwise reports "Insufficient free-space in nvram". The sizes of the other partitions (Classic PRAM, system data, free space) aren't visible from Mac OS X without root; reading the partition headers in Open Firmware (`fff04000` onwards, read-only) would give the exact free space.
 
 ## Sources
 

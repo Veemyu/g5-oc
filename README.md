@@ -56,7 +56,10 @@ python3 tools/ofw_console.py session --via
 ```
 
 In the session: `%probe` once, then `%run tools/scripts/70-boot-2.05.of` (2.05 GHz),
-or `50`, `51` to `55` and `60-boot-2.0.of` for 2.0 GHz in steps. Every write asks for `yes`. The scripts check the stock values first and stop
+or `50`, `51` to `55` and `60-boot-2.0.of` for 2.0 GHz in steps.
+
+To start at 2.05 GHz on every boot, install the `nvramrc` from Mac OS X with
+[`tools/nvramrc/install.sh`](tools/nvramrc/) (`uninstall.sh` or Cmd-Option-P-R undoes it). Every write asks for `yes`. The scripts check the stock values first and stop
 if anything differs; the addresses are for Boot ROM 5.1.5f0.
 
 ## Documentation
