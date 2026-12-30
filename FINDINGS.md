@@ -586,6 +586,17 @@ Tool: `tools/g5-vburn.c` + `tools/g5-vburn.sh`, the Power Mac equivalent of Linp
 
 A register/L1-only loop that keeps every unit busy each cycle: 24 `fnmsub` chains (both FPUs), 12 `vnmsubfp` chains (AltiVec float), 2 `vperm` on L1 loads, an xorshift chain with L1 loads. Each chain runs x → 2 − x², so one wrong bit spreads; every pass restarts from the same seeds and must end in the same hash. The compiled loop is 57 instructions with no spills: about 14 cycles at 4 dispatched instructions per cycle, so the FPUs and the AltiVec float unit are ~86 % busy. Only to be run with the CPU fans raised first.
 
+Run plan (approved 22:38): 5 minutes on both CPUs at 2.006 GHz, CPU fans held at 1 500 rpm by G5 Sensors (idle before: A 32.2 °C / 29.6 W, B 31.3 °C / 22.7 W). Monitoring every 10 s. Stop at once on any MISMATCH, a CPU diode ≥ 65 °C, a CPU at ≥ 100 W (the profile's `power-max`), or a lost SSH answer.
+
+### 19.3 Result of the power virus (*verified*, 22:38:44–22:43:44, `tools/logs/pburn-2.0-20261230-2238.log`)
+
+- **1 651 + 1 654 passes, 0 mismatches**; both CPUs logged the same reference hash. Timed speed 2.01 GHz throughout.
+- Power: A 77.2–79.8 W (55–56 A), B 68.2–70.3 W (48–49 A), at 1.43/1.44 V. That is 1–2 W (A) and 4 W (B) more than the vecLib burn (§19.1) although the CPUs ran ~15 °C cooler (A max 49.3 °C, B 48.0 °C, fans 1 500 rpm).
+- Throughput: an undisturbed pass reached 16.9 GFLOPS per CPU, i.e. **17.1 cycles per loop body**. The per-pass values in the log are lower because the monitor's own sampling (G5 Sensors times the CPU) interrupts one pass each time.
+- Why it isn't more (analysis):
+  - The 970 dispatches at most 4 instructions per cycle (plus a branch). The ideal is 2 FPU + 1 AltiVec float + 1 permute op every cycle: **12 cycles** for this loop's 24 `fnmsub` and 12 `vnmsubfp`. 17.1 cycles means the heavy units sit idle ~30 % of the time; the compiler's instruction order and the integer/load work take the slots.
+  - **16 of 72 chains got stuck** at −2: under rounding, x → 2 − x² can hit 0 → 2 → −2, and −2 maps to itself. Those chains still execute, but with constant operands (less switching, less power). A constant slightly below 2 (e.g. 1.99) has no such absorbing value. Stuck chains still catch a flipped bit (it knocks them off −2).
+
 ---
 
 ## Sources
