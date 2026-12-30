@@ -297,6 +297,7 @@ Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz
 | `63`–`65` (2.133–2.197 GHz) | **Not run**: no gain above the saturation point |
 | `66-back-to-5e.of` | Run 21:50; back to 2.006 GHz |
 | `60-boot-2.0.of` | Run 21:50–21:52; all 8 patches guarded and read back; Mac OS X booted at 2.006 GHz (§18) |
+| `70-boot-2.05.of` | Generated (§20 step 3); from stock straight to `60 30` (2.048 GHz), 10 loops, 8 patches, `mac-boot` |
 
 
 ## 13. Plan: Mac OS X at 1.9 GHz
@@ -634,6 +635,44 @@ Run plan (approved 22:38): 5 minutes on both CPUs at 2.006 GHz, CPU fans held at
 - Each process checked about 560 GB of traffic (5 × 448 MB per pass: write, read + write, random lines, read) at 0.66–0.69 GB/s. The random-line phase dominates: every access misses the TLB and the L2.
 - 2.01 GHz throughout. CPU A 74.7–75.6 W, B 64.8–66.2 W (the AltiVec pattern code keeps the CPUs busy between misses), CPU A max 49.3 °C at 1 500 rpm. U3 heatsink 49.2 → 52.4 °C.
 - So the memory path at the overclock (processor buses at 1.0 GHz, U3, DDR400) showed no errors. Limits: user-space pages only, 15 minutes, the RAM as it is now (1.5 GB). Worth repeating after the upgrade to 8 × 1 GB.
+
+---
+
+## 20. Plan: power virus v3, then Mac OS X at 2.05 GHz (2026-12-30 23:20)
+
+1. **Instruction-mix benchmark** (`tools/gen_vtest.py` → `tools/g5-vtest.c`): short loops of 12 dispatch groups in fixed orders, run on both CPUs for 12 s each while G5 Sensors reads the power. Round 1 finds which slots feed both FPUs (`FFVP`, `FVFP`, `FVPF`, `VFFP`, `FFFF`). Round 2 adds integer, load and store work to the best order and compares the watts.
+2. **v3** = the mix with the most watts, with the self-check of v2 (same seeds, same hash every pass). 5 minutes at 2.006 GHz, abort rules as in 19.4.
+3. **2.05 GHz:** restart into Open Firmware; `70-boot-2.05.of` checks stock, slews to `60 30` (2.048 GHz, bus 1.024 GHz, VCO 768 MHz), runs 10 timing loops (expected 931 ms), patches the same 8 properties to `6030`, 2 048 000 000 (`7a120000`) and 1 024 000 000 (`3d090000`), then `mac-boot`. In the ladder (§17) this step was exact; the clock stopped following only above ~2.06 GHz, so the margin is ~0.5 %.
+4. **v3 for 10 minutes at 2.048 GHz**, same abort rules.
+
+### 20.1 Result: instruction-mix benchmark (*verified*, 23:25–23:30, both CPUs, 2.006 GHz, fans 1 500 rpm)
+
+Each loop is one assembly block with fixed registers (`tools/gen_vtest.py`), 12 dispatch groups per body, run 12 s per mix on both CPUs; power read after 9 s. Letters: F `fnmsub`, V `vnmsubfp`, P `vperm`, I `add`, L `lvx` (L1), S `stvx` (L1). Cycles per group from `hw.cpufrequency` (2.0 GHz).
+
+| Mix (repeated) | Cycles/group | CPU A / B W | Note |
+|---|---|---|---|
+| `FFFF` | 2.10 | 70.0 / 60.4 | 1.9 `fnmsub` per cycle: both FPUs work |
+| `FFVP` (v2), `FVFP` | 1.52 | 75.1 / 65.7 | |
+| `FVPF`, `VFFP` | 2.12 | 72.7 / 63.2 | FPU ops in slots 0+3 or 1+2 are slower |
+| `VVVV` / `PPPP` / `VPVP` | 4.33 / 4.79 / 2.45 | 73.3 / 67.5 / 74.3 | AltiVec float and permute each ~0.8–0.9 per cycle |
+| `FFVI` | 1.15 | 76.0 / 66.2 | |
+| `FFVL` / `FFLI` / `FVLI` | 1.41 / 1.32 / 1.42 | 76.1 / 74.7 / 77.5 | |
+| `IILL` (no FP) | 1.41 | 76.7 / 66.9 | |
+| `FFVS` / `FFLS` | 2.53 / 2.56 | 77.5 / 75.8 | Stores are slow but costly in power |
+| `FFVP FFLI` | 1.16 | 80.5–80.9 / 71.0–71.5 | |
+| `FFVI FFPL`, `FFVP FFLI FFVI`, `FFVL FFPI FFVI` | 1.15 | 79.1–80.0 / 69.0–69.9 | |
+| **`FFVP FFLI FFVS`** | 1.34 | **85.1 / 74.9–75.4** | Highest: **v3** |
+| `FFVS FFLI` / `FFVP FFLS` / 4-group mixes with a store | 1.35–1.58 | 82.6–84.7 / 72.6–74.9 | More stores don't add more |
+
+- Temperatures rose from ~44 to ~50 °C over the rounds; at ~0.2 W/°C (§19.1) that explains at most ~1 W of the differences.
+- `vnmsubfp` and `vperm` in the same group slow the group to ~1.5 cycles; spread over different groups they don't. The slot-to-queue details remain an inference.
+- v3 (`tools/g5-pburn.c` + generated `tools/g5-pburn-loop.h`): pattern `FFVPFFLIFFVS`; the compiled loop is exactly those 48 instructions plus `bdnz`.
+
+### 20.2 Result: power virus v3 at 2.006 GHz (*verified*, 23:32:04–23:37:04, `tools/logs/pburn3-2.0-20261230-2332.log`)
+
+- **1 850 + 1 855 passes, 0 mismatches**, same reference hash on both CPUs, 2.01 GHz throughout. 11 of 72 chains end at a fixed point (v2: 15).
+- **Power: CPU A 84.4–85.4 W (59–60 A), CPU B 74.3–75.7 W** at 1.43 V; v1 had 79.8 / 70.3 W. Fans 1 500 rpm, CPU A max 51.8 °C, B 50.4 °C.
+- An undisturbed pass reached 14.2–15.1 GFLOPS (15.7 cycles per body of 48 instructions).
 
 ## Sources
 

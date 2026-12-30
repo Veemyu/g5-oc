@@ -2,20 +2,20 @@
  *
  *     g5-pburn ID SECONDS
  *
- * Version 2. The loop body is 12 dispatch groups of exactly four instructions:
- * two fnmsub (both FPUs), one vnmsubfp (AltiVec float) and one vperm (AltiVec
- * permute). The 970 dispatches four instructions per cycle, so this keeps the four
- * heaviest units busy every cycle: 12 cycles per body. Everything stays in
- * registers; nothing waits for memory.
+ * Version 3. The loop comes from g5-pburn-loop.h (gen_vtest.py --burn): three
+ * dispatch groups, repeated, chosen by measuring the watts of many mixes on this G5
+ * (FINDINGS 20.1):
+ *   fnmsub fnmsub vnmsubfp vperm | fnmsub fnmsub lvx add | fnmsub fnmsub vnmsubfp stvx
+ * Both FPUs, the AltiVec float and permute units, an integer unit and both load/store
+ * units (L1) are busy; everything stays in registers and the 4 KB L1 buffer.
  *
- * Every FPU and AltiVec float chain runs x -> 1.99 - x*x. The map is chaotic, so one
- * wrong bit spreads to the whole result, and unlike 2 - x*x it has no value that
- * rounding can get stuck on. The permute chains mix the AltiVec results. Each pass
- * restarts from the same seeds and must end in the same hash as the first pass.
+ * FPU and AltiVec float chains run x -> 1.99 - x*x (chaotic: one wrong bit spreads),
+ * the permute chains mix the AltiVec results, the integer chains add each other.
+ * Each pass restarts from the same seeds and must end in the same hash as the first.
  * Files:
  *   /tmp/oc-pburn-ID.count  "passes mismatches gflops" (rewritten per pass)
- *   /tmp/oc-pburn-ID.log    reference hash, fixed-point chains, MISMATCH lines
- * Build: gcc -std=gnu99 -O2 -mcpu=970 -faltivec */
+ *   /tmp/oc-pburn-ID.log    reference hash, chains at a fixed point, MISMATCH lines
+ * Build: gcc -std=gnu99 -O2 -mcpu=970 -faltivec (with g5-pburn-loop.h next to it) */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -24,35 +24,10 @@
 #include <sys/time.h>
 #include <time.h>
 
-#define ITER 20000000L               /* loop bodies per pass, ~0.12 s at 2 GHz */
-#define FLOPS_PER_BODY (24 * 2 + 12 * 8)
-#define C 1.99
+#include "g5-pburn-loop.h"
 
-static double fseed[24];
-static float vseed[12][4] __attribute__((aligned(16)));
-static unsigned char pseed[4][16] __attribute__((aligned(16)));
-static unsigned char perm[16] __attribute__((aligned(16)));
-static float vc[4] __attribute__((aligned(16))) = {(float)C, (float)C, (float)C, (float)C};
-static float vout[12][4] __attribute__((aligned(16)));
-static float vnext[12][4] __attribute__((aligned(16)));
-static unsigned char pout[4][16] __attribute__((aligned(16)));
-
-/* One dispatch group: f = c - f*f twice, v = c - v*v, p = perm(p, q). */
-#define G(a, b, v, p, q) __asm__ __volatile__ (                              \
-        "fnmsub %0,%0,%0,%4\n\tfnmsub %1,%1,%1,%4\n\t"                       \
-        "vnmsubfp %2,%2,%2,%5\n\tvperm %3,%3,%6,%7"                          \
-        : "+f"(a), "+f"(b), "+v"(v), "+v"(p)                                 \
-        : "f"(c), "v"(two), "v"((vector unsigned char)(q)), "v"(ctl))
-
-#define F24(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) \
-               X(12) X(13) X(14) X(15) X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23)
-#define V12(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11)
-#define DECL_F(i) double f##i = fseed[i];
-#define DECL_V(i) vector float v##i = vec_ld(0, vseed[i]);
-#define SAVE_V(i) vec_st(v##i, 0, vout[i]); vec_st(vec_nmsub(v##i, v##i, two), 0, vnext[i]);
-#define FOLD(x) h = (h ^ (x)) * 1099511628211ULL;
-#define FOLD_F(i) { union { double d; uint64_t u; } u_; u_.d = f##i; FOLD(u_.u)          \
-                    if (!isfinite(f##i) || C - f##i * f##i == f##i) (*fixed)++; }
+#define ITER 20000000L               /* loop bodies per pass, ~0.16 s at 2 GHz */
+#define FLOPS_PER_BODY (24 * 2 + 8 * 8)
 
 static double now(void)
 {
@@ -62,50 +37,38 @@ static double now(void)
     return tv.tv_sec + tv.tv_usec / 1e6;
 }
 
-static uint64_t pass(int *fixed)
+#define FOLD(x) h = (h ^ (x)) * 1099511628211ULL;
+
+static uint64_t pass(struct burnstate *b, int *fixed)
 {
-    F24(DECL_F)
-    V12(DECL_V)
-    vector float two = vec_ld(0, vc);
-    vector unsigned char ctl = vec_ld(0, perm);
-    vector unsigned char p0 = vec_ld(0, pseed[0]), p1 = vec_ld(0, pseed[1]);
-    vector unsigned char p2 = vec_ld(0, pseed[2]), p3 = vec_ld(0, pseed[3]);
-    double c = C;
     uint64_t h = 1469598103934665603ULL;
-    long k;
+    const float *v = (const float *)b->vs;
+    const unsigned char *p = (const unsigned char *)&b->vs[14];
     int i;
 
-    for (k = ITER; k != 0; k--) {
-        G(f0, f1, v0, p0, v1);
-        G(f2, f3, v1, p1, v2);
-        G(f4, f5, v2, p2, v3);
-        G(f6, f7, v3, p3, v4);
-        G(f8, f9, v4, p0, v5);
-        G(f10, f11, v5, p1, v6);
-        G(f12, f13, v6, p2, v7);
-        G(f14, f15, v7, p3, v8);
-        G(f16, f17, v8, p0, v9);
-        G(f18, f19, v9, p1, v10);
-        G(f20, f21, v10, p2, v11);
-        G(f22, f23, v11, p3, v0);
-    }
+    burn_seed(b);
+    burn_loop(b->fs, b->vs, b->ints, b->l1, ITER);
     *fixed = 0;
-    F24(FOLD_F)
-    V12(SAVE_V)
-    for (i = 0; i < 12 * 4; i++) {
-        union { float f; uint32_t u; } u_;
+    for (i = 0; i < 24; i++) {
+        union { double d; uint64_t u; } u;
 
-        u_.f = vout[i / 4][i % 4];
-        FOLD(u_.u)
-        if (!isfinite(u_.f) || vnext[i / 4][i % 4] == u_.f)
+        u.d = b->fs[i];
+        FOLD(u.u)
+        if (!isfinite(u.d) || 1.99 - u.d * u.d == u.d)
             (*fixed)++;
     }
-    vec_st(p0, 0, pout[0]);
-    vec_st(p1, 0, pout[1]);
-    vec_st(p2, 0, pout[2]);
-    vec_st(p3, 0, pout[3]);
+    for (i = 0; i < 48; i++) {
+        union { float f; uint32_t u; } u;
+
+        u.f = v[i];
+        FOLD(u.u)
+        if (!isfinite(u.f) || (float)(1.99f - u.f * u.f) == u.f)
+            (*fixed)++;
+    }
     for (i = 0; i < 64; i++)
-        FOLD(pout[i / 16][i % 16])
+        FOLD(p[i])
+    for (i = 0; i < 8; i++)
+        FOLD(b->ints[i])
     return h;
 }
 
@@ -124,12 +87,12 @@ static void note(const char *file, const char *text)
 
 int main(int argc, char **argv)
 {
+    static struct burnstate b;
     char logname[64], countname[64], line[160];
-    uint32_t x = 12345;
     uint64_t h, ref = 0;
     long passes = 0, bad = 0;
     double end, t, gf = 0;
-    int i, fixed;
+    int fixed;
     FILE *f;
 
     if (argc < 3) {
@@ -139,28 +102,14 @@ int main(int argc, char **argv)
     end = now() + atof(argv[2]);
     snprintf(logname, sizeof logname, "/tmp/oc-pburn-%s.log", argv[1]);
     snprintf(countname, sizeof countname, "/tmp/oc-pburn-%s.count", argv[1]);
-    for (i = 0; i < 24; i++) {
-        x = x * 1664525u + 1013904223u;
-        fseed[i] = (x >> 8) / 8388608.0 * 1.9 - 0.95;
-    }
-    for (i = 0; i < 48; i++) {
-        x = x * 1664525u + 1013904223u;
-        vseed[i / 4][i % 4] = (float)((x >> 8) / 8388608.0 * 1.9 - 0.95);
-    }
-    for (i = 0; i < 64; i++) {
-        x = x * 1664525u + 1013904223u;
-        pseed[i / 16][i % 16] = (unsigned char)(x >> 24);
-    }
-    for (i = 0; i < 16; i++)
-        perm[i] = (unsigned char)((i * 7 + 3) & 31);
     while (now() < end) {
         t = now();
-        h = pass(&fixed);
+        h = pass(&b, &fixed);
         gf = (double)ITER * FLOPS_PER_BODY / (now() - t) / 1e9;
         if (!passes) {
             ref = h;
-            snprintf(line, sizeof line, "v2 reference %016llx, chains at a fixed point %d of 72",
-                     (unsigned long long)ref, fixed);
+            snprintf(line, sizeof line, "v3 %s reference %016llx, chains at a fixed point %d of 72",
+                     BURN_PATTERN, (unsigned long long)ref, fixed);
             note(logname, line);
         } else if (h != ref) {
             bad++;

@@ -3,6 +3,7 @@
 # Copy the source first, then start (both from the Mac):
 #
 #     ssh g5 'cat > /tmp/oc-pburn.c' < tools/g5-pburn.c
+#     ssh g5 'cat > /tmp/g5-pburn-loop.h' < tools/g5-pburn-loop.h
 #     ssh g5 'sh -s [SECONDS] [build]' < tools/g5-pburn.sh
 #
 # "build" only compiles (Xcode 2.5 gcc on the G5). Otherwise one process per CPU

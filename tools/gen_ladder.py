@@ -112,17 +112,17 @@ def patch(label, prop, pkg, var, old, new, width="l"):
             f"#! expect ^{new}$", f"{var} {width}@ ."]
 
 
-def boot(n):
+def boot(n, cpu=2000000000, bus=1000000000, head=None):
     f = ghz(n)
-    cpu, bus = 2000000000, 1000000000
-    out = [
+    out = head or [
         f"\\ Boot Mac OS X at {f:.3f} GHz (entry {n:02x} 30 40 32), after step 5 passed.",
         "\\ Reported as 2.0 GHz / 1.0 GHz bus, like Apple's dual 2.0 (real speed",
         f"\\ {f:.4f} GHz). RAM patches only; a restart or the power button undoes it.",
         "hex",
         "#! expect ^ff95d4bc$", "ff95d728 l@ .",
         f"#! expect ^{n:02x}304032$", "ff95d4bc l@ .",
-    ] + regs(n, "before the patches") + [
+    ]
+    out = out + regs(n, "before the patches") + [
         "#! depth 2", f"{CHIP} find-package",
         "#! depth 1", "#! expect ^(-1|ffffffff)$", ".", "value oc-hwp",
     ]
@@ -149,6 +149,28 @@ def boot(n):
     return out
 
 
+def boot_direct(n, cpu, bus):
+    """From stock in one go: checks, slot, slew-high, 10 loops, patches, mac-boot."""
+    f = ghz(n)
+    head = [l for l in setup() if not l.startswith("\\")]
+    cut = head.index("59304032 ff95d4bc l!") - 1
+    head = [
+        f"\\ Boot Mac OS X at {f:.3f} GHz (entry {n:02x} 30 40 32) straight from stock:",
+        f"\\ stock checks, slew-high to {n:02x} 30, 10 timing loops, the 8 property",
+        f"\\ patches ({cpu} / {bus} Hz), mac-boot. RAM patches only.",
+    ] + head[:cut] + [
+        f"#! confirm RAM: entry {n:02x} 30 40 32 ({f:.3f} GHz) into slot ff95d4bc",
+        f"{n:02x}304032 ff95d4bc l!",
+        f"#! expect ^{n:02x}304032$", "ff95d4bc l@ .",
+        "#! confirm RAM: point n-m-adr (ff95d728) at ff95d4bc",
+        "ff95d4bc ff95d728 l!",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        f"#! confirm Apple's slew-high to {n:02x} 30 ({f:.3f} GHz)",
+        '" slew-high" obc $call-method',
+    ] + regs(n, f"{f:.3f} GHz") + timing(f"{f:.3f} GHz", n, 10)
+    return boot(n, cpu, bus, head)
+
+
 def write(name, lines):
     with open(os.path.join(HERE, name), "w") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -166,3 +188,4 @@ if __name__ == "__main__":
         write(f"{55 + k}-ladder-step-{n:02x}.of", step(k, n, prev, 10))
         prev = n
     write("66-back-to-5e.of", back(0x5e, 0x62))
+    write("70-boot-2.05.of", boot_direct(0x60, 2048000000, 1024000000))

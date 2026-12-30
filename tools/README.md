@@ -74,3 +74,17 @@ Results: [`../FINDINGS.md`](../FINDINGS.md) §15.
 
 - `romx.py` takes the `BootROMFirmware` file from an Apple G5 firmware updater and rebuilds the 1 MB ROM as the updater's Forth script would (`rom.bin`, system-config variants `sys-*.bin`). It also LZSS-decodes the main image (`main.bin`: native Forth kernel plus the FCode of all drivers).
 - `fcode_detok.py` prints Forth definitions from `main.bin`. Token numbers restart between driver groups, so names are looked up per group. Kernel tokens are named from the native headers; unknown ones print as `fc:0xNNN`.
+
+## Stress tests for Mac OS X (run on the G5)
+
+Each one is self-checking and writes `/tmp/oc-<name>-<n>.count` and `.log`; the header of each `.sh` shows how to copy and start it. Results: [`../FINDINGS.md`](../FINDINGS.md) §14, §18, §19, §20.
+
+| Tool | Load |
+|---|---|
+| `g5-load-test.sh` | Two MD5 loops over a 64 MB file |
+| `g5-vburn.c` / `.sh` | vecLib DGEMM (FPU) and SGEMM (AltiVec) |
+| `g5-pburn.c` / `.sh` + `g5-pburn-loop.h` | Power virus v3: both FPUs, AltiVec float and permute, integer, L1 loads and stores |
+| `g5-mburn.c` / `.sh` | RAM, processor bus and L2: patterns, moving inversion, random lines |
+
+`gen_vtest.py` generates the instruction-mix loops as fixed-register assembly: `g5-vtest.c` (the benchmark used to pick v3's mix; `g5-vtest NAME SECONDS ID`) and, with `--burn PATTERN`, `g5-pburn-loop.h`.
+
