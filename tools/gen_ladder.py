@@ -239,6 +239,16 @@ if __name__ == "__main__":
     write("66-back-to-5e.of", back(0x5e, 0x62))
     write("70-boot-2.05.of", boot_direct(0x60, 2048000000, 1024000000))
     write("80-skip-test.of", skip_test())
+    write("82-try-2.3.of", [
+        "\\ After 80-skip-test.of (chip at 60 30): request 6c 30 (2.304 GHz,",
+        "\\ VCO 864 MHz), 10 loops, then back to 60 30 (2.048 GHz).",
+        "hex",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        "#! expect ^60304032$", "ff95d4bc l@ .",
+    ] + jump("6c304032", "N 6c M 30, 2.304 GHz programmed", 3000, 780, 1000, 10,
+             "[7f]f 6c 30 56 f1 30 f0 c0 30")
+      + jump("60304032", "N 60 M 30, 2.048 GHz, back to the tested step", 3000, 913, 950, 5,
+             "ff 60 30 56 f1 30 f0 c0 30"))
     write("81-boot-2.05-from-60.of", boot(0x60, 2048000000, 1024000000, [
         "\\ After 80-skip-test.of (chip at 60 30): the 8 property patches",
         "\\ for 2.048 GHz / 1.024 GHz bus, one loop, mac-boot. RAM only.",

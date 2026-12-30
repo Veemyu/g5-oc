@@ -298,7 +298,9 @@ Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz
 | `66-back-to-5e.of` | Run 21:50; back to 2.006 GHz |
 | `60-boot-2.0.of` | Run 21:50–21:52; all 8 patches guarded and read back; Mac OS X booted at 2.006 GHz (§18) |
 | `70-boot-2.05.of` | Run 23:40–23:43 (§20.3); from stock straight to `60 30` (2.048 GHz), 10 loops, 8 patches, `mac-boot` |
-| `80-skip-test.of`, `81-boot-2.05-from-60.of` | Generated (§21) |
+| `80-skip-test.of` | Run 00:00–00:04 (§21.1): 2.058 GHz ceiling for every jump |
+| `82-try-2.3.of` | Run 00:05–00:06 (§21.3): 2.3 GHz requested, 2.06 GHz reached |
+| `81-boot-2.05-from-60.of` | Generated (§21) |
 
 
 ## 13. Plan: Mac OS X at 1.9 GHz
@@ -708,6 +710,31 @@ In the ladder (§17) the clock followed exactly up to `60 30` and stalled at ~2.
 5. Back to `60 30` (2.048 GHz), 5 loops at 931 ms.
 
 Then `81-boot-2.05-from-60.of` (patches, `mac-boot`) if Mac OS X at 2.05 GHz is wanted again.
+
+### 21.1 Result: skip test (*verified*, 2026-12-31 00:00–00:04, `tools/logs/ofw-20261231-000038.log`)
+
+| Step | Programmed | Chip read back | Loops (ms) | Real speed |
+|---|---|---|---|---|
+| stock | `40 32` | `ff 40 32 56 f1 …` | 1457 | 1.31 GHz |
+| straight from stock | `65 30`, 2.155 GHz (VCO 808) | `ff 65 30 …`, LOCK 1 | 926–927 ×10 | **2.058 GHz** |
+| other encoding | `54 28`, 2.151 GHz (VCO 806) | `ff 54 28 …`, LOCK 1 | 926–927 ×10 | **2.058 GHz** |
+| 10 s settle | `62 30`, 2.091 GHz (VCO 784) | `ff 62 30 …`, LOCK 1 | 926–927 ×10 | **2.058 GHz** |
+| back | `60 30`, 2.048 GHz | `ff 60 30 …` | 930–931 ×5 | 2.048 GHz |
+
+- **The ceiling is real and the same every time: 2.058 GHz** (reference ~257 MHz, VCO ~772 MHz), whether reached step by step (§17) or in one jump, from 2.091 or 2.155 GHz programmed, with M `30` or `28`, after 3 s or 10 s.
+- Not a register, rounding or slew-timing issue: the chip holds the written N/M exactly, and different N/M pairs for the same frequency stall at the same point.
+- The chip reports LOCK in every case. With Smooth-Track this bit most likely means "the stepping reached the final N/M", not that the VCO is on frequency (*inference*). The whole system (CPU, processor bus, U3, telnet over Ethernet) kept working at the ceiling, which fits a clock chip whose VCO tops out near 772 MHz (14 % above its 675 MHz spec) better than a CPU PLL that has lost lock (*inference*).
+- Running at the ceiling isn't useful: the chip would be at its VCO limit rather than regulated, so the speed would depend on temperature and voltage. `60 30` (2.048 GHz) stays the highest exact step.
+
+### 21.2 Plan: request 2.3 GHz (2026-12-31 00:05)
+
+`82-try-2.3.of` (from the chip at `60 30`): `6c 30` = 2.304 GHz programmed (VCO 864 MHz; N 0x6c keeps the bypass bit 0), 3 s settle, registers, 10 loops (range 780–1000 ms: 828 ms if real, ~926 at the ceiling), then back to `60 30`. Expected: the same ceiling. A freeze is possible; the power button returns everything to stock.
+
+### 21.3 Result: 2.3 GHz requested (*verified*, 00:05–00:06, same log)
+
+- `6c 30` (2.304 GHz programmed, VCO 864 MHz): chip read back `ff 6c 30 56 f1 30 f0 c0 30` (LOCK 1); **10 loops at exactly 926 ms = 2.06 GHz**. No freeze.
+- Back to `60 30`: 931 ms ×5, chip `ff 60 30 …`.
+- So every request from 2.09 to 2.30 GHz lands on the same ~2.06 GHz. On this board, with the chip at ÷3, that's the hard ceiling; only ÷2 (§7.1, §15) would bring the VCO back into a range where higher speeds are possible.
 
 ## Sources
 

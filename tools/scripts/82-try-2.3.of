@@ -1,0 +1,101 @@
+\ After 80-skip-test.of (chip at 60 30): request 6c 30 (2.304 GHz,
+\ VCO 864 MHz), 10 loops, then back to 60 30 (2.048 GHz).
+hex
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! expect ^60304032$
+ff95d4bc l@ .
+#! confirm RAM: slot ff95d4bc = 6c304032 (N 6c M 30, 2.304 GHz programmed)
+6c304032 ff95d4bc l!
+#! expect ^6c304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 6c 30 (N 6c M 30, 2.304 GHz programmed)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect [7f]f 6c 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 6c M 30, 2.304 GHz programmed loop 1/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 2/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 3/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 4/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 5/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 6/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 7/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 8/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 9/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! note N 6c M 30, 2.304 GHz programmed loop 10/10
+#! timeout 30
+#! range 780 1000
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect [7f]f 6c 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! confirm RAM: slot ff95d4bc = 60304032 (N 60 M 30, 2.048 GHz, back to the tested step)
+60304032 ff95d4bc l!
+#! expect ^60304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 60 30 (N 60 M 30, 2.048 GHz, back to the tested step)
+" slew-high" obc $call-method
+#! note settle 3000 ms after the slew
+#! timeout 30
+decimal 3000 ms hex
+#! confirm read the clock-chip registers (byte 0 bit 7 = LOCK)
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 1/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 2/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 3/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 4/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! note N 60 M 30, 2.048 GHz, back to the tested step loop 5/5
+#! timeout 30
+#! range 913 950
+decimal oct1 . hex
+#! confirm read the clock-chip registers again
+#! multiline
+#! expect ff 60 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
