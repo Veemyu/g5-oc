@@ -1,0 +1,21 @@
+\ Return path for the 1.9 GHz test: stock entry, Apple's slew-low, restore RAM.
+hex
+#! confirm RAM write: point n-m-adr back at the stock entry ff95d4b4
+ff95d4b4 ff95d728 l!
+#! expect ^ff95d4b4$
+ff95d728 l@ .
+#! confirm Apple's slew-low (stock Reduced 40 32, then low voltage)
+" slew-low" ofc $call-method
+#! confirm read: must be stock again
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1457 ms (stock, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm RAM write: restore the free slot to de ad be ef
+deadbeef ff95d4bc l!
+#! expect ^deadbeef$
+ff95d4bc l@ .
+ofc close-dev

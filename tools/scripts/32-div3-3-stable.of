@@ -1,0 +1,48 @@
+\ 1.9 GHz part 3: ten timing loops at 1.899 GHz, then a register read.
+\ /3 only (no divider change); Apple's slew-high / slew-low; RAM-only patches.
+\ Run only after explicit approval.
+hex
+#! note expect about 1006 ms (run 1 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 2 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 3 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 4 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 5 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 6 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 7 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 8 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 9 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! note expect about 1006 ms (run 10 of 10, 1.899 GHz)
+#! timeout 30
+#! range 975 1036
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 59 30 56 f1 30 f0 c0 30
+" .clk-data" ofc $call-method

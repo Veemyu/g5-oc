@@ -1,0 +1,16 @@
+\ Read-only: CPU and clock-chip properties of this G5 (PowerMac7,2).
+\ Changes nothing; the output lands in the session log and live view.
+hex
+dev /cpus/@0
+#! multiline
+#! timeout 30
+.properties
+dev /cpus/@1
+#! multiline
+#! timeout 30
+.properties
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2
+#! multiline
+#! timeout 30
+.properties
+device-end

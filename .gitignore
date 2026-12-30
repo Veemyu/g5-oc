@@ -1,0 +1,19 @@
+# Chrome debug profile, Playwright helpers and research dumps
+.chrome-debug/
+research/
+playwright-report/
+test-results/
+*.cdp.txt
+
+# Open Firmware console session logs and Python caches
+tools/logs/
+__pycache__/
+
+# Private notes and handoff documents: not for the public repo
+PowerPC G5 conversation.md
+*conversation*.md
+handoff/
+*handoff*.md
+
+# macOS
+.DS_Store

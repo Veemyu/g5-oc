@@ -1,0 +1,22 @@
+\ Read-only: memory around the current-entry value (ff95d720) and the
+\ table base (ff95d740), and how the clock chip is written.
+hex
+#! multiline
+ff95d6c0 140 dump
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2
+#! multiline
+#! timeout 30
+see write-clk-bytes
+#! multiline
+#! timeout 30
+see write-clk-byte
+#! multiline
+#! timeout 30
+see read-clk-byte
+#! multiline
+#! timeout 30
+see open
+#! multiline
+#! timeout 30
+see set-voltage
+device-end

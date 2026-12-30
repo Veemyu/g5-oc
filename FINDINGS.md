@@ -1,0 +1,600 @@
+# Power Mac G5 (PowerMac7,2, dual 1.8 GHz): clock findings
+
+Findings from the Open Firmware sessions on 2026-12-30, gathered with the screen-verified telnet console in `tools/` (see `tools/README.md`).
+
+Markers: *verified* (read or measured on this machine, or in a cited document), *reported* (someone else's result), *inference* (our reasoning, untested).
+
+Raw evidence: `tools/logs/ofw-<time>.log` (every byte) and `ofw-<time>.screen.txt` (readable transcript). Both are git-ignored.
+
+---
+
+## 1. Summary
+
+| Question | Answer |
+|---|---|
+| Does PowerPC74's 1.6 GHz method apply? | Yes, same mechanism and same table row, but **different addresses**: this Boot ROM (5.1.5f0) has a different layout (§4) |
+| Clock-chip divider today | **÷3** (byte 4 bit 6 = 1), *verified* by reading the chip |
+| Can ÷2 be switched while running? | **No.** The G5 froze immediately when the divider switched at 1.198 → 1.797 GHz (§7). The datasheet says to change it only "before system operation" |
+| Lowest safe speed while running | Between 0.908 GHz (froze) and 1.198 GHz (stable) |
+| Realistic overclock path | ÷3 with Apple's `slew-high` and a custom table entry. 1.9 GHz (VCO 712 MHz): stable in Open Firmware, Mac OS X and a 10-minute dual-CPU load test (§9, §14). **Ladder: exact up to 2.048 GHz in Open Firmware, saturates at ~2.06 GHz (§17). Mac OS X boots at 2.006 GHz and passed the same 10-minute dual-CPU load test** with 0 errors, CPU A max 63.3 °C (§18; all *verified*) |
+| How could ÷2 be reached? | Only by code that runs before the system is in operation, and **the Boot ROM has none**: no code in 5.1.4 or 5.1.5f2 ever clears the divider bit (§15). ÷2 would need new start-up code in a flashed ROM. No pin can strap it, and only a CPU can reach the chip (§7.1) |
+| Recovery from a freeze | Hold the power button ~10 s. A full off/on restores the chip's defaults (*verified*, §5.4) |
+
+---
+
+## 2. Machine
+
+All *verified* (`.properties`, `ioreg`, `system_profiler`):
+
+| Item | Value |
+|---|---|
+| Model | PowerMac7,2, dual 1.8 GHz (November 2003), A1047 |
+| CPUs | 2 × PowerPC 970, `cpu-version` `00390202` (rev 2.2) |
+| Boot ROM | 5.1.5f0; `openprom` model "OpenFirmware 4" |
+| `clock-frequency` (`/cpus/@0`, `/cpus/@1`) | `6b49d200` = 1 800 000 000 |
+| `bus-frequency`, `config-bus-frequency` | `35a4e900` = 900 000 000 |
+| `timebase-frequency` | `01fca055` = 33 333 333; independent of the CPU clock (timing results in §6) |
+| CPU 1 in Open Firmware | `state stopped`; only CPU 0 runs |
+| Voltage control | `i2c-cpu-voltage@30` and `@32`, one per CPU; `set-voltage` always switches both (§3) |
+| Internal modem | Fitted (`/dev/cu.modem`); the ESCC serial port is used by it |
+| PRAM battery | Probably weak or dead (log dates "Jan 1"); replacement on order. It doesn't affect the clock-chip results (§5.4) |
+
+---
+
+## 3. Console access to Open Firmware
+
+- **Telnet** (*verified*): type `" enet:telnet,<G5-IP>" io` at the `ok` prompt.
+  - The quote–space is Forth string syntax. `enet` is the alias for `/ht/pci@6/ethernet`.
+  - The monitor freezes and later goes black; the keyboard no longer reaches Open Firmware.
+  - **One telnet connection per `io`**: after a client disconnects, the G5 no longer answers until it is restarted and `io` is typed again. That's why `tools/ofw_console.py hold` keeps the connection open.
+- German keyboard: Open Firmware most likely uses US key positions (`"` = Shift+Ä, `:` = Shift+Ö) (*reported* / *inference*).
+- Line editor (*verified*): it redraws its input line with `CR`, `ESC[nC` and `ESC[K`. The client renders this and presses Enter only when the line reads exactly `0 > <text>`.
+- **`ok` comes even after errors** (*verified*): `ofwc-no-such-word, unknown word` on a row of its own, then ` ok`. A clean line keeps its output on the input row (`0 > 1 2 + . 3  ok`).
+- Compile prompt: `0 ] ` (*verified*).
+- `(see)` on a non-word address prints "I don't know what kind of word this is!!" (harmless).
+- Serial alternative: aliases `scca`/`sccb` → `/ht/pci@3/mac-io/escc/ch-a|b` exist, but the lines go to the internal modem slot; no documented pinout. Not pursued.
+
+---
+
+## 4. Firmware: clock table and the words that use it
+
+Package `/u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2` (`compatible cy28508`, `hwctrl-location "CPU CLOCK"`).
+
+### 4.1 Addresses in this ROM (*verified*, memory dumps and `see`)
+
+| Item | Address | Contents |
+|---|---|---|
+| `mn-table` (name at `ff95d498`) | data **`ff95d4b0`**, 16-byte rows | see 4.2 |
+| `n-m-adr` (name at `ff95d718`) | value cell **`ff95d728`** | `ff95d4b4` = row 0, column 1 (the entry in use) |
+| Free slot (row 0, column 3) | **`ff95d4bc`** | `de ad be ef` |
+| `n-m-error` (`^ff95.d502`) | cell `ff95d510` | `0` |
+| `get-n-m` (`^ff95.d740`) | code `ff95d740` | `false to n-m-error  get-mul-div-index 10 *  <column> 4 *  +` |
+| `get-mul-div-index` (`^ff95.d532`) | code `ff95d538` | Byte `0d` read via `^ff95.d2d0`, most likely from the CPU module's EEPROM (`eeprom-i2c` = `a0`, *inference*): `82` → row 0, `63` → 1, `84` → 2, otherwise error |
+| Column word (`^ff95.d5dc`) | | Speed from the same source (value at `10` ÷ 1000 × high nibble of byte `0d`): 2.0 / 1.8 / 1.6 GHz → 0 / 1 / 2; also a column from `product-code`; result = **`max`** of both |
+| `dev-addr` (`^ff95.cfa9`) | cell `ff95cfb8` | `d2` (I²C address of the chip) |
+| `read-bufr` / `write-bufr` | `ff95d068` / `ff95d098` | Last I²C read / write |
+
+PowerPC74's addresses (table `ff95cce8`, cell `ff95cf60`) hold unrelated code and data in this ROM. **His script must not be used here.**
+
+`^ff95.xxxx` in decompiled output is the address right after a word's name. The code starts at the next 8-byte boundary.
+
+### 4.2 Table contents (*verified*) and meaning
+
+```
+ff95d4b0: 45 35 2d 35 | 58 32 40 32 | 4b 30 3d 30 | de ad be ef   row 0 (this machine)
+ff95d4c0: 55 31 2b 31 | 4c 31 34 31 | 44 31 33 31 | de ad be ef   row 1
+ff95d4d0: 40 31 2b 31 | 56 31 37 31 | 4d 31 37 31 | de ad be ef   row 2
+ff95d4e0: de ad be ef … (unused)
+```
+
+- Each entry: `N M N-reduced M-reduced`. Columns 0 / 1 / 2 = 2.0 / 1.8 / 1.6 GHz modules (*verified*, column word).
+- Row 0 is identical to PowerPC74's row 0. He used column 2 (1.6 GHz); this machine uses column 1 (`58 32 40 32`).
+- The column is `max(EEPROM column, product-code column)`, so a modified module EEPROM wouldn't make the firmware pick 2.0 GHz on this model (*verified* logic).
+- **Divider rule** (*inference*, fits every entry):
+  - Column 0 (`45 35`) gives exactly 2.000 GHz only at ÷2; its Reduced `2d 35` then gives 1.304 GHz, like every other Reduced setting (~1.30 GHz).
+  - Row 1 (`63` = ×6 modules) needs ÷2 in every column.
+  - So Apple uses ÷2 whenever the CPU reference clock exceeds 225 MHz, where ÷3 would push the VCO above 675 MHz.
+  - No Forth word writes the divider. On ÷2 machines it must be set by start-up code that runs before Forth.
+
+### 4.3 Decompiled words (*verified*, `see`)
+
+| Word | Behaviour |
+|---|---|
+| `words` | `spd spd-cnt slew-low slew-high set-frequency set-voltage slew-init slew-wait d.d voltage-ih-1 voltage-ih-0 slewing-done my-clock-data create-clkgen-property .clk-data write-clk-data read-clk-data write-clk-bytes write-clk-byte read-clk-byte close open do-clockspreading-property create-slewing-properties do-get-values do-get-frequency do-set-values do-set-frequency-low do-set-frequency-high` (`n-m-adr`, `get-n-m`, `mn-table` have names but aren't listed) |
+| `open` | `: open true ;` |
+| `slew-init` | `n-m-adr = get-n-m + mn-table`; finds GPIO `mac-io/gpio/slewing-done`; opens `ui2c/i2c-cpu-voltage@30` and `@32` |
+| `slew-high` | `1 set-voltage slew-wait 1 set-frequency slew-wait`: voltage up first |
+| `slew-low` | `0 set-frequency slew-wait 0 set-voltage slew-wait`: clock down first |
+| `set-frequency` | High: entry bytes 0–1; low: bytes 2–3; both via `2 1 write-clk-bytes` (chip register set 0) |
+| `set-voltage` | `set-voltage-high` / `-low` on **both** voltage chips |
+| `slew-wait` | Waits for the `slewing-done` GPIO (bit 1) to fall, then rise; 0.5 s timeout each |
+| `write-clk-bytes` / `write-clk-byte` / `read-clk-*` | Build a buffer (command `80 or <register>`, data) and call the parent's `write-i2c` / `read-i2c` / `read-i2c-at`. **The write result is discarded** |
+| `.clk-data` | `read-clk-data count dump`: the chip's 9 registers |
+| `do-set-frequency-high` | Builds `platform-do-set-frequency-high` for Mac OS X from the 2 bytes at `n-m-adr` |
+| `do-clockspreading-property` | Builds `platform-do-clockspreading` (a property for Mac OS X only) |
+| `spd` | Counts loop passes during 1000 µs and prints the count |
+| `my-clock-data` | 9-byte placeholder `de ad be ef de ad be ef de` |
+
+Properties Mac OS X uses (*verified*):
+- `platform-do-set-frequency-high` … `80c05832` and `-low` … `80c04032`: read-modify-write on command `0x81` (register set 0) with masks `80 c0`.
+- `platform-do-get-frequency` … `7f3f5832`.
+- `platform-do-set-values` … `80c080c0`.
+
+---
+
+## 5. Clock chip CY28508
+
+### 5.1 Formula (*verified*: datasheet, Developer Note, measurements)
+
+- VCO = 14.31818 MHz × 26.823 × N / M = **384.057 MHz × N / M**. Allowed range **333–675 MHz**.
+- Output = VCO ÷ 3 or ÷ 2. **CPU = 8 × output** (Developer Note: "multiplies the reference clock by … 6 or 8"). Bus = CPU / 2.
+- Timing loop (100 million passes): **t ≈ 1910 ms·GHz / f**, matching every measurement to ±1 ms (§6).
+
+### 5.2 Registers today (*verified*, `.clk-data`, identical after every restart)
+
+| Byte | Value | Meaning (datasheet) |
+|---|---|---|
+| 0 | `ff` | Locked; spread spectrum **on**, 0.5 % linear; all outputs on |
+| 1 | `40` | Set 0, N0 = 64 |
+| 2 | `32` | Set 0, M0 = 50; bit 6 = 0 → **set 0 in use** (FSEL status) |
+| 3 | `56` | Set 1, N1 = 86 (power-on default) |
+| 4 | `f1` | Set 1, M1 = 49; **bit 6 = 1 → divider ÷3** (power-on default) |
+| 5 | `30` | Slew pulse width (default) |
+| 6 | `f0` | Bit 7 = 1 → set selection by the FSEL pin (hardware) |
+| 7 | `c0` | Slew step time (default) |
+| 8 | `30` | ICP tracking off (default `b0`) |
+
+- **Set 0 is what Apple uses:** Reduced `40 32` (1.311 GHz) and full speed `58 32` (1.803 GHz). Changes slew smoothly ("Smooth-Track").
+- Set 1 stays at its power-on default `56 31` (1.797 GHz at ÷3, **2.70 GHz at ÷2**). FSEL has an internal pull-up, so the chip probably starts on set 1 at power-on (*inference*).
+- Bytes 0, 1–2 and 8 are written by the start-up code: same values after power-button restarts and after a 1-minute unplug (*verified*). Spread spectrum is **not** set by Mac OS X, which corrects an earlier inference.
+
+### 5.3 Write paths (*verified*)
+
+| Path | Result |
+|---|---|
+| `write-clk-bytes` (command + **2** data bytes), e.g. `f2 55 2 3 " write-clk-bytes" hwc $call-method` | Works; registers 3–4 became `55 f2` |
+| `write-clk-byte` (command + 1 data byte), e.g. `55 3 …` | **No effect**, although the buffer held `83 55`; the write result is discarded |
+
+Stack order: `<byte k+1> <byte k> 2 <k> write-clk-bytes`.
+
+### 5.4 Reset behaviour (*verified*)
+
+- Marker `55 f2` in bytes 3–4, then the power button held until off, then on: the chip read `56 f1` again. **A full off/on restores bytes 3–4 including the divider bit.**
+- Not tested: a warm reset (`reset-all`, Ctrl-Cmd-Power). Rule: never warm-reset while non-stock values are in the chip.
+
+### 5.5 Second clock chip (*verified*)
+
+`i2c-hwclock@ca`: `compatible cy2213`, `clock-frequency` = 499 834 647 Hz, `platform-do-clockspeed`. Independent of the CPU clock. Most likely it clocks the U3's `u3-vsp` block, which has the same `clock-frequency` (*inference*, §15.5).
+
+---
+
+## 6. Measurements (timing loop `decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex`)
+
+| Set 0 | Divider | CPU | Bus | Expected | Measured | Log |
+|---|---|---|---|---|---|---|
+| `40 32` (stock Reduced) | ÷3 | 1.311 GHz | 655 MHz | — | **1457 ms** (every run: 17:40, 18:08, 19:43, 20:10, 20:18) | `ofw-20261230-173934.log` etc. |
+| `3d 32` | ÷3 | 1.249 GHz | 625 MHz | 1529 ms | **1529 ms** | `ofw-20261230-201720.log` |
+| `3e 35` | ÷3 | 1.198 GHz | 599 MHz | 1594 ms | **1594 ms** | `ofw-20261230-201720.log` |
+| `58 32` (stock full speed, via `slew-high`) | ÷3 | 1.803 GHz | 901 MHz | 1060 ms | **1058 ms** | `ofw-20261230-202956.log` |
+| `59 30` (custom entry, via `slew-high`) | ÷3 | 1.899 GHz | 950 MHz | 1006 ms | **1004–1005 ms** (11 runs) | `ofw-20261230-202956.log` |
+
+- Open Firmware runs at the Reduced setting (1.311 GHz). Its voltage level at that point wasn't measured; following Apple's `slew-low` order it's presumably the low level (*inference*).
+- `spd` at 1.311 GHz: 3828.
+- PowerPC74 measured 1469 ms at his Reduced setting and 1193 ms at 1.6 GHz (*reported*), consistent with the same constant.
+
+---
+
+## 7. The ÷2 attempt (2.0 GHz with the chip in spec)
+
+Goal: Apple's 2.0 GHz entry `45 35` at ÷2 (VCO 500 MHz, within spec). All writes RAM/chip only.
+
+| Step | Result |
+|---|---|
+| High voltage (`slew-init`, `1 set-voltage`), set 1 made safe (`2f f5`) | ✅ (`ofw-20261230-201004.log`, `…201720.log`) |
+| **Run 1:** set 0 → `2f 35` = 0.908 GHz at ÷3 (bus 454 MHz) | ❌ **Froze** right after the write's `ok` (20:12:27, `ofw-20261230-201004.log`); the divider was never touched |
+| **Run 2:** `3d 32` (1.249 GHz), `3e 35` (1.198 GHz) | ✅ stable, timing exactly as predicted |
+| **Run 2:** divider ÷3 → ÷2 at 1.198 GHz (byte 4 = `b5`; lands at 1.797 GHz = stock full speed) | ❌ **Froze immediately**: output stopped within 1 ms of Enter, mid-redraw (20:20:54, `ofw-20261230-201720.log`) |
+
+After the first freeze there was no fan ramp (observed at the machine). Holding the power button ~10 s recovered it; the next session confirmed stock registers and 1457 ms. After the second freeze the stock check is still pending.
+
+Conclusions:
+- **The divider can't be changed while the CPUs run**, even at high voltage and landing on a known-good speed (*verified* on this machine). This matches the datasheet warning.
+- Apple's 2.0 GHz machines must select ÷2 before the CPUs start (*inference*). The routes to do that here are weighed in §7.1.
+- The lower limit while running lies between 0.908 and 1.198 GHz. The earlier idea "the chip starts at ~0.9 GHz, so 0.9 GHz is safe" was wrong (see §5.2: power-on probably uses set 1).
+
+### 7.1 Who can set ÷2, and when (analysis, 2026-12-30)
+
+Facts:
+- **No strap.** Byte 4 bit 6 (`SWODSEL`, 0 = ÷2, 1 = ÷3) is a plain register bit with power-up value 1. The only pin-strapped function is FSEL (pin 6), which picks set 0 or set 1. So no resistor mod can make the chip start at ÷2 (*verified*, datasheet p. 5).
+- **Datasheet warning:** "Changing the output divider causes large instantaneous changes in the CPU pulse width and should only be changed before system operation is to occur." (*verified*, p. 5). Our two freezes match it.
+- **Only a CPU can reach the chip.** The CY28508 (`i2c-hwclock@d2`) sits on the U3's I²C bus (`u3@0,f8000000/i2c@f8001000`), next to the CPU voltage chips `@30`/`@32`. The PMU has its own bus (`pmu-i2c`) (*verified*, `ioreg -p IODeviceTree`).
+- **The ROM is built for ÷2 machines too.** The dual 2.0 GHz Power Mac G5 (M9032LL/A) is the same PowerMac7,2 (A1047, EMC 1969) as this one (*verified*, `research/everymac-2.0_dp.txt`). Its column 0 entry and the whole ×6 row only work at ÷2 (§4.2). The guess that native start-up code sets ÷2 there turned out wrong: no code in the ROM does (§15).
+
+Routes:
+
+| Route | What it takes | Risk | Status |
+|---|---|---|---|
+| At runtime (Open Firmware, `nvramrc`, Mac OS X) | — | Freeze | Ruled out (§7) |
+| Hardware strap | — | — | Ruled out: no such pin |
+| Trigger the ROM's own ÷2 path | — | — | **Ruled out:** the ROM has no such path (§15) |
+| Warm-reset carry-over | The chip keeps ÷2 through a reset that doesn't cut its power | Every boot fights the ROM: it writes the 1.8 GHz Reduced value `40 32` to set 0, which is 1.966 GHz at ÷2, at the low voltage | Depends on §10 Q1 (untested); not pursued |
+| Modified (flashed) boot ROM | Patch the start-up code | Can brick the board; recovery needs an intact boot block or an external flash programmer (not checked for this model) | Last resort |
+
+What ÷2 would gain: the VCO back in spec (2.0 GHz = VCO 500 MHz, 2.2 GHz = 550 MHz). The limits would then be the 1.8 GHz-binned CPUs at their voltage, the 1 GHz+ bus and U3, and the 100 W thermal profile, none of which ÷2 changes.
+
+---
+
+## 8. Corrected assumptions
+
+| Earlier assumption | Correction |
+|---|---|
+| PowerPC74's addresses apply | No; this ROM differs (§4.1) |
+| Mac OS X's masks `80 c0` protect the divider bit | They protect bits in bytes 1–2; the divider is in byte 4, which neither Open Firmware nor Mac OS X writes at all. The conclusion ("the OS never changes the divider") holds |
+| The chip keeps its registers on standby power | No evidence; bytes 0/8 are written by start-up code (§5.2). A full off/on restores the defaults (§5.4) |
+| 0.9 GHz is a safe switch point | Froze (§7) |
+| ÷2 can be entered at runtime | Froze (§7) |
+
+---
+
+## 9. 1.9 GHz at ÷3: stable in Open Firmware
+
+PowerPC74's method on this ROM, run 2026-12-30 20:30–20:34 (`ofw-20261230-202956.log`). Scripts in `tools/scripts/`:
+
+| Script | Content | Result (*verified*) |
+|---|---|---|
+| `30-div3-1-stock-full.of` | Check stock and the RAM cells (`ff95d728` = `ff95d4b4`, entry `58324032`, slot `deadbeef`); `slew-init`; Apple's `slew-high` → 1.803 GHz | ✅ All checks matched (this also confirmed stock after the second freeze); `ff 58 32 56 f1 …`, 1058 ms |
+| `31-div3-2-to-1.9.of` | `59303d30 ff95d4bc l!`, `ff95d4bc ff95d728 l!` (both read back), `slew-high` → 1.899 GHz (VCO 712 MHz, +5.6 % over spec) | ✅ `ff 59 30 56 f1 …`, 1004 ms |
+| `32-div3-3-stable.of` | 10 timing loops at 1.899 GHz, then a register read | ✅ 1004–1005 ms every run; registers unchanged |
+| `39-div3-return.of` | Pointer back to `ff95d4b4`, `slew-low` → stock, slot back to `deadbeef` | ✅ Stock again: `ff 40 32 56 f1 …`, 1457 ms, pointer and slot restored (20:35) |
+
+Limits of this result:
+- Open Firmware runs only CPU 0, so CPU 1 was clocked at 1.9 GHz but idle.
+- About 1 minute of load from the timing loops.
+- No temperature readings (Open Firmware has none to show here).
+- Stability under Mac OS X and with both CPUs loaded is still open.
+
+Next phase: Mac OS X at 1.9 GHz, see §13. 2.0 GHz at ÷3 would need VCO 750 MHz (+11 %); it froze on PowerPC74's machine (*reported*).
+
+---
+
+## 10. Open questions
+
+1. Does a warm reset (`reset-all`) restore the chip? (untested; avoid)
+2. Is the RAM clock coupled to the CPU bus? DDR400 runs on both the 900 MHz-bus (1.8 DP) and the 1 GHz-bus (2.0 DP) models of this board.
+3. What does the CY2213 (~500 MHz) clock? Most likely the U3's `u3-vsp` block: its `clock-frequency` is the same 499 834 647 Hz (*inference*, §15.5).
+4. Why does a single-byte I²C write have no effect (protocol or a NAK hidden by the discarded result)?
+5. ~~Is 1.9 GHz stable under Mac OS X with both CPUs loaded, and how warm do they get?~~ Answered: yes for 10 minutes of MD5 load, CPU A max 62.2 °C (§14.5). Longer runs and FPU/AltiVec load are still open.
+6. ~~Which native start-up code writes the divider on ÷2 machines, and what decides it?~~ Answered: none does (§15). Still open: how a dual 2.0 GHz 2003 board reaches 2.0 GHz (its `.clk-data` would tell).
+7. Can this board's U3 run a 1 GHz bus? The thermal profile has a separate config "Dual 2Gz U3 Heavy" (§14.3); which U3 variant this machine has is unknown.
+8. Stock baseline: the same load test at 1.8 GHz for a power and temperature comparison.
+
+---
+
+## 11. Safety rules learned
+
+- Stay above ~1.2 GHz while running. **Never change the divider while running.**
+- Before any warm reset, return the chip to stock (`39-div3-return.of`), or hold the power button until off.
+- A frozen G5 doesn't respond to the keyboard or telnet: hold the power button ~10 s.
+- Use `write-clk-bytes` (2 data bytes), never `write-clk-byte`; always read the registers back.
+
+---
+
+## 12. Script status (`tools/scripts/`)
+
+| Scripts | Status |
+|---|---|
+| `01`–`07`, `09`–`12` | Read-only; all run |
+| `08-retention-marker.of` | Run; the single-byte write had no effect |
+| `13-write-test-set1.of` | Run; marker written (later cleared by the power-button restart) |
+| `20-div2-1-prepare.of` | Run twice; fine |
+| `21-div2-2-down-and-switch.of`, `22`, `23`, `29` | **Obsolete** (÷2 at runtime freezes); kept as a record |
+| `30`–`32` | Run; 1.9 GHz stable in Open Firmware |
+| `39-div3-return.of` | Run; back to stock |
+| `40-boot-1.9.of` | Run 20:40–20:43; all 9 patches guarded and read back; Mac OS X booted at 1.9 GHz |
+| `50-ladder-1-setup.of`, `51`–`55`, `61`, `62` | Run 21:27–21:49 (§17); generated by `tools/gen_ladder.py`; 1.92–2.048 GHz exact, `62` (2.091 GHz programmed) saturated at ~2.06 GHz |
+| `63`–`65` (2.133–2.197 GHz) | **Not run**: no gain above the saturation point |
+| `66-back-to-5e.of` | Run 21:50; back to 2.006 GHz |
+| `60-boot-2.0.of` | Run 21:50–21:52; all 8 patches guarded and read back; Mac OS X booted at 2.006 GHz (§18) |
+
+
+## 13. Plan: Mac OS X at 1.9 GHz
+
+Status: 13.1 run 2026-12-30 20:40–20:43, result in §14; 13.2 step 1 done, load test pending. Everything is RAM-only; holding the power button undoes it.
+
+### 13.1 Open Firmware part: `tools/scripts/40-boot-1.9.of`
+
+74 Forth lines, 16 `yes` prompts. Every patch is: guard (old value must match) → write → read back.
+
+| Step | Action | Guard / expected |
+|---|---|---|
+| 1 | Open the clock-chip node (`obc`), check stock | `ff 40 32 56 f1 30 f0 c0 30`, ~1457 ms, `ff95d728` = `ff95d4b4`, `ff95d4bc` = `deadbeef` |
+| 2 | `slew-init` **before** re-pointing (it recomputes `n-m-adr`) | |
+| 3 | `59304032 ff95d4bc l!`, then `ff95d4bc ff95d728 l!` | Read-backs `59304032`, `ff95d4bc`. Reduced bytes are now stock `40 32` (the earlier test used PowerPC74's `3d 30`) |
+| 4 | `platform-do-set-frequency-high`, last 2 bytes | `5832` → `5930` |
+| 5 | `platform-do-get-frequency`, last 2 bytes (expected value Mac OS X compares against) | `5832` → `5930` |
+| 6 | `/cpus/@0` and `/cpus/@1`: `clock-frequency` | `6b49d200` → `713fb300` (1.9 GHz) |
+| 7 | Both CPUs: `bus-frequency`, `config-bus-frequency` | `35a4e900` → `389fd980` (950 MHz) |
+| 8 | `slew-high`: high voltage, entry `59 30` | `ff 59 30 56 f1 …`, ~1004 ms |
+| 9 | `obc close-dev`, then `mac-boot` | No `ok` follows; the client's timeout stop is expected. The telnet link ends when Mac OS X takes over the network |
+
+Patching the property values via `get-package-property` and `w!` / `l!` is PowerPC74's method; Leopard read the patched values on his machine (*reported*). `platform-do-set-frequency-low` stays at stock `40 32`.
+
+### 13.2 Mac OS X part (over SSH, each step only with approval)
+
+1. Read-only: `sysctl hw.cpufrequency hw.busfrequency hw.ncpu`, `system_profiler SPHardwareDataType`, and temperatures via `ioreg -r -c IOHWSensor` (CPU sensors; `current-value` ÷ 65536 = °C; superseded by §14.2: that is raw ADC, use `IOHWSensors` or the g5-sensors app). Expect 1 900 000 000 / 950 000 000 / 2 CPUs.
+2. Load test (a test on the G5): two CPU-bound processes, one per CPU, for 10 minutes. Read temperatures every 30 s.
+   - Stop the load at once if a CPU sensor reaches **65 °C** (the module EEPROM's `tmax`; `ttarget` 63 °C), on any error or hang, or on a kernel message.
+3. Then a normal shutdown, or simply a restart: the RAM patches vanish and the machine is back to stock.
+
+### 13.3 Recovery
+
+- Freeze during boot or later: hold the power button ~10 s (stock, §5.4).
+- Kernel panic: same.
+- Persistence (`nvramrc`) is a separate later step, only after 13.2 passes.
+
+### 13.4 Risks
+
+- Both CPUs loaded at 1.9 GHz on the stock high voltage. Only CPU 0 has been tested at 1.9 GHz, and only in Open Firmware.
+- VCO 712 MHz, 5.6 % above the chip's spec (stable in Open Firmware here and *reported* stable by PowerPC74).
+- Bus 950 MHz: Apple's dual 2.0 GHz version of this board runs 1 GHz (*verified*, EveryMac). Whether the RAM clock follows the bus is open.
+- Mac OS X's own clock switching between `59 30` and `40 32` works as in stock, now from patched properties (*inference*, as on PowerPC74's machine).
+
+---
+
+## 14. Result: Mac OS X 10.4.11 at 1.9 GHz (2026-12-30)
+
+### 14.1 Open Firmware part (`40-boot-1.9.of`, `ofw-20261230-202956.log`)
+
+All guards matched the stock values and every patch read back correctly:
+
+| Patch | Old → new (*verified*) |
+|---|---|
+| Free slot `ff95d4bc`, pointer `ff95d728` | `deadbeef` → `59304032`; `ff95d4b4` → `ff95d4bc` |
+| `platform-do-set-frequency-high`, `platform-do-get-frequency` (last 2 bytes) | `5832` → `5930` (each) |
+| `/cpus/@0`, `/cpus/@1` `clock-frequency` | `6b49d200` → `713fb300` (each) |
+| `/cpus/@0`, `/cpus/@1` `bus-frequency`, `config-bus-frequency` | `35a4e900` → `389fd980` (each) |
+| `slew-high` | `ff 59 30 56 f1 …`, 1004 ms |
+
+`mac-boot` at 20:43:14; SSH answered at 20:43:53.
+
+### 14.2 Mac OS X, idle right after boot (*verified*, read-only over SSH)
+
+| Item | Value |
+|---|---|
+| `sysctl` | `hw.cpufrequency` 1 900 000 000, `hw.busfrequency` 950 000 000, `hw.ncpu` 2, `hw.tbfrequency` 33 333 105 |
+| System Profiler | CPU Speed 1.9 GHz, Bus Speed 950 MHz, 2 CPUs, Boot ROM 5.1.5f0 |
+| `pmset` | `reduce 0`, `dps 1`: Mac OS X switches between full speed (now `59 30`) and Reduced (`40 32`) |
+| CPU diode temperature | A 43.3 °C, B 40.4 °C |
+| CPU core voltage × current | A 1.426 V × 42.5 A = 60.6 W; B 1.431 V × 33.2 A = 47.5 W |
+| CPU fans | ~300 rpm each (corrected, see below) |
+| Other | U3 heatsink 42.9 °C, rear 34.4 °C, drive bay 25.0 °C |
+
+No stock-speed comparison values were taken yet. The idle power figures can't be judged until there's a stock baseline (open).
+
+Where to read them: the `IOHWSensors` array on the `PowerMac7,2` node (converted values, ÷ 65536), not `ioreg -c IOHWSensor` (raw ADC).
+
+Correction: the fan speeds first noted here (1450/1500 rpm) were the `current-value` in `IOHWControls`, which is the speed at startup and never updates. The real speed has to be measured by the fan controller's driver. The g5-sensors app (`../g5-sensors`, `docs/readings.md`) does this and showed ~300 rpm at idle. From now on the app's `--print` is the monitoring tool; the quick reader `tools/g5_sensors.py` was removed. The high idle power right after boot (60.6 / 47.5 W) was probably start-up activity; later idle readings at 1.90 GHz were A 39.7 °C / 25.5 W, B 36.6 °C / 17.9 W.
+
+### 14.3 Thermal profile Mac OS X uses for these modules (*verified*, `IOPlatformThermalProfile`)
+
+- Processor bin `26F` "Normal (1.8 GHz 100W)", source "MPU EEPROM".
+- CPU fan control `input-target` 63.0 °C, `input-max` 65.0 °C, `power-max` 100 W.
+- The profile also contains datasets for 1.6 GHz (`18F`) and 2.0 GHz (`34C`/`34B`/`34A`) modules, and a config "Dual 2Gz U3 Heavy".
+
+### 14.4 Load test plan (refines 13.2 step 2; needs approval)
+
+1. Create a 64 MB random file in `/tmp` once and record its MD5 (reference).
+2. Run two loops, one per CPU, that repeatedly compute the file's MD5 and compare it with the reference. A mismatch means a computation or memory error. Each loop logs pass count and mismatches to `/tmp/oc-load-*.log`.
+3. Every 30 s, read over SSH: CPU A/B diode temperatures, power, fan rpm, `hw.cpufrequency`, and both loop logs.
+4. Run 10 minutes.
+5. Stop at once on any mismatch, a CPU diode ≥ **65 °C** (`input-max`), a hang or missing SSH answer, or a kernel message.
+6. Afterwards stop the loops and delete the files in `/tmp`.
+
+### 14.5 Load test result (*verified*, 20:47:33–20:57:33, `tools/logs/load-test-1.9-20261230-2047.log`)
+
+- Load: `tools/g5-load-test.sh 600`, two loops (one per CPU) hashing a 64 MB random file with MD5 and comparing against the reference.
+- Monitoring every 30 s with `G5 Sensors --print` on the G5. It also times the real CPU speed: 1.90 GHz throughout, bus 950 MHz, clock chip 237 MHz, ×8.
+- **501 + 500 passes, 0 mismatches.** No hang, and SSH answered every time.
+
+| | CPU A | CPU B |
+|---|---|---|
+| Diode, highest | 62.2 °C (4 min in) | 57.9 °C |
+| Diode, last 5 minutes | 59.7–60.5 °C | 55.1–56.5 °C |
+| Power under load | 69.3–71.7 W | 58.5–59.5 W |
+| Fans intake / exhaust, highest | 1105 / 1140 rpm | 1043 / 1075 rpm |
+
+- Fan control kept CPU A just under its 63 °C target, so the 65 °C limit was never reached. Power stayed well below the profile's 100 W.
+- The U3 heatsink rose from 46.6 to 53.6 °C. Air intake was 24 °C.
+- When the load ended, Mac OS X slewed to Reduced (timed 1.31 GHz) and back to 1.90 GHz, so slewing works with the patched entry.
+- Limits of this result: 10 minutes only; integer/memory load (MD5), not FPU/AltiVec; no stock run of the same test for comparison yet (§10 Q8).
+
+---
+
+## 15. Boot ROM analysis: is there a ÷2 path? (2026-12-30, read-only)
+
+Material (*verified*):
+
+| Image | Source | SHA-256 of `BootROMFirmware` |
+|---|---|---|
+| 5.1.4f0, 2003-11-21 | Apple "Power Mac G5 Firmware Update 5.1.4", `061-0869…/G5FirmwareUpdate.dmg` | `40433469…6ed081f9` |
+| 5.1.5f2, 2004-09-21 | Apple "Power Mac G5 Uniprocessor Firmware Update", `061-1469…/PMG5UniFWU5.1.5f2.dmg` | `51c0c3d0…dbbe0d` |
+
+This machine runs 5.1.5f0, which Apple never published as an update. The clock words decoded below match what `see` showed on this machine (§4.3), so the images are representative but not byte-identical (*inference*).
+
+Tools: `tools/romx.py` rebuilds the 1 MB ROM the way the updater's own Forth script does and LZSS-decodes the main image. `tools/fcode_detok.py` detokenizes Apple's FCode (16-bit tokens as `f4 hi lo`, 8-bit branch offsets, token numbers scoped per driver group). Output goes to `research/rom/` (git-ignored).
+
+### 15.1 ROM layout (*verified*, updater header)
+
+| ROM offset (base `fff00000`) | Content |
+|---|---|
+| `00000` | Boot block, 0x3e60 bytes (reset vector at `fff00100`) |
+| `03f00` | System config, 0x80 bytes: one of 8 product variants (§15.2) |
+| `03f80`, `04000` | Test area, NVRAM (kept from the old ROM when flashing) |
+| `08000` | Recovery image |
+| `80000` | Main image: raw start-up code (`HWINIT`, `fff80030`–`fff84d30`), then an LZSS stream (0x78689 bytes decoded) with the native Forth kernel and the FCode of all drivers |
+
+### 15.2 Product variants in the system config (*verified* data; model mapping *inference*)
+
+| Name | Product ID / rev | Bus | Model |
+|---|---|---|---|
+| `Q37high` | `21c2` / 0 | 1 GHz | 2.0 GHz |
+| `Q37med` | `21c2` / 1 | 900 MHz | 1.8 GHz |
+| `Q37low` | `21c2` / 2 | 800 MHz | 1.6 GHz |
+| `Q37A` | `21c2` / 3 | 900 MHz | 1.8 GHz, later revision |
+| `Q45p`, `Q45xa/b/c` | `0201`, `020f` | 1 GHz | other products |
+
+The flasher keeps the variant that matches the old ROM's product ID; the NVRAM variable `override-prod-id` makes it take another.
+
+### 15.3 How the clock table entry is chosen (*verified*, detokenized)
+
+```
+get-mul-div-index   row = CPU EEPROM byte 0d: 82 → 0, 63 → 1, 84 → 2 (else error)
+get-cpu-speed-index col = max( EEPROM long at 10 / 1000 × (byte 0d >> 4):
+                                2 000 000 → 0, 1 800 000 → 1, 1 600 000 → 2 (else error),
+                               product code → 0 / 1 / 2 / 1 )
+get-n-m             row × 16 + col × 4;  slew-init: n-m-adr = mn-table + get-n-m
+```
+
+- Reading of the EEPROM bytes (*inference* from the arithmetic, not read on this machine): byte `0d` high nibble = core multiplier (8 or 6), low nibble = core-to-bus divider (2, 3, 4); the long at `10` = reference clock in Hz.
+- On an error (`n-m-error`) `slew-init` exits early, so there is no slewing.
+
+### 15.4 Who writes the divider bit: nobody (*verified*, bounded)
+
+| Code | Result |
+|---|---|
+| Native start-up code (boot block, `HWINIT`, recovery copy) and the native Forth kernel | No access to the U3 I²C controller (`f8001000`–`f8001070`): no loads or stores at those offsets, no `0xd2`/`0x69` immediates. The only nearby U3 stores are table-driven writes to `f8001090`/`f80010a0` (bus-speed dependent setup). Search covered every instruction's immediate/displacement; address building through data tables is not excluded |
+| CY28508 driver (FCode) | Writes the chip only in `set-frequency`: registers 1–2 (N0/M0). `write-clk-data` exists but nothing calls it |
+| Platform functions for Mac OS X | Read-modify-write with masks `80 c0 80 c0`: bits 6–7 of the M bytes, including the divider, are kept (same on this machine, §4.3) |
+| `platform-do-clockspreading` (would write `cy28508-defaults`, divider ÷3) | Not present on this machine (live device tree) |
+| CY28512 driver (the ROM's other CPU clock chip, frequency select by GPIO) | Its init data has the divider at ÷3 as well (`56 f1`) |
+
+Conclusions:
+- **This ROM has no ÷2 path to trigger.** Nothing clears the divider bit, so the chip stays at its power-on ÷3.
+- The entries that need ÷2 (row 0 column 0 "2.0 GHz", rows 1 and 2) can't reach their speed on a CY28508 board with this ROM. Either 2.0 GHz boards differ in hardware, or those entries are never used; which one is unknown.
+- For §7.1 this means: ÷2 on this board needs new start-up code in a flashed ROM, plus a way to switch "before system operation" (for example: set ÷2, then a reset that keeps the chip powered; §10 Q1). High risk; not recommended.
+- Everything after the start-up code would cope with ÷2, because every later write keeps the divider bit (*inference* from the masks).
+
+### 15.5 Side finding
+
+The CY2213 (`i2c-hwclock@ca`, 499 834 647 Hz) has the same `clock-frequency` as the U3's `u3-vsp` node, so it most likely clocks that block (*inference*, live device tree).
+
+---
+
+## 16. Plan: step above 1.9 GHz in Open Firmware, then Mac OS X at 2.0 (2026-12-30)
+
+Goal: raise the clock above 1.9 GHz in Open Firmware in small steps, about 1 minute of load per step; if 2.0 GHz holds, boot Mac OS X there. Scripts generated by `tools/gen_ladder.py`; all lint clean.
+
+| Script | Content | Pass condition |
+|---|---|---|
+| `50-ladder-1-setup.of` | Stock check (registers, pointer, slot); timing words `oct0`/`oct1` (10⁸ loop passes, a wrong count adds 10 000 ms); `slew-init`; slot `59304032`, pointer → slot; `slew-high` | Chip `ff 59 30 …`, 5 loops at ~1004 ms |
+| `51`–`55-ladder-step-5a…5e.of` | Slot byte 0 (full-speed N) +1 → `slew-high` → registers → **60 timing loops (~1 min)** → registers again | Every loop within ±2 % of the expected time; registers unchanged |
+| `60-boot-2.0.of` | Only after step 5 passed: guards; `platform-do-set-frequency-high` and `-get-frequency` `5832` → `5e30`; both CPUs `clock-frequency` → 2 000 000 000, `bus-frequency` and `config-bus-frequency` → 1 000 000 000 (Apple's dual 2.0 values); one timing loop; `mac-boot` | Mac OS X boots |
+
+| Step | N/M | CPU | VCO (spec ≤ 675) | Bus | Expected loop |
+|---|---|---|---|---|---|
+| 1 | `5a 30` | 1.920 GHz | 720 MHz (+6.7 %) | 960 MHz | 993 ms |
+| 2 | `5b 30` | 1.942 GHz | 728 MHz (+7.9 %) | 971 MHz | 982 ms |
+| 3 | `5c 30` | 1.963 GHz | 736 MHz (+9.1 %) | 981 MHz | 972 ms |
+| 4 | `5d 30` | 1.984 GHz | 744 MHz (+10.2 %) | 992 MHz | 961 ms |
+| 5 | `5e 30` | 2.006 GHz | 752 MHz (+11.4 %) | 1003 MHz | 951 ms |
+
+- M stays `30` (as at 1.9 GHz) so the chip slews smoothly between steps; only N changes, by one (~21 MHz).
+- Stop at the first failure: freeze, timeout, a loop outside its range, or a register mismatch. Then hold the power button ~10 s; a full off/on restores the chip (§5.4). The last passed step is the ceiling for now.
+- Limits: Open Firmware runs CPU 0 only and the loop is integer-only, so this tests clock stability, not heat. CPU 1 runs at the same clock but idles. Mac OS X's load test (§14.5) is the real stress test.
+- PowerPC74 reported a freeze at 2.0 GHz on his 1.6 GHz machine (*reported*); these are 1.8 GHz-rated chips.
+
+Extension, decided during step 5: if 2.006 GHz passes cleanly, continue to 2.2 GHz in another five steps. Same checks, scripts `61`–`65`:
+
+| Step | N/M | CPU | VCO | Bus | Expected loop |
+|---|---|---|---|---|---|
+| 6 | `60 30` | 2.048 GHz | 768 MHz (+13.8 %) | 1024 MHz | 931 ms |
+| 7 | `62 30` | 2.091 GHz | 784 MHz (+16.2 %) | 1045 MHz | 912 ms |
+| 8 | `64 30` | 2.133 GHz | 800 MHz (+18.5 %) | 1067 MHz | 894 ms |
+| 9 | `66 30` | 2.176 GHz | 816 MHz (+20.9 %) | 1088 MHz | 877 ms |
+| 10 | `67 30` | 2.197 GHz | 824 MHz (+22.1 %) | 1099 MHz | 868 ms |
+
+## 17. Result: the ladder in Open Firmware (2026-12-30 21:27–21:50, *verified*)
+
+Log `tools/logs/ofw-20261230-212555.log`. The chip read stock `ff 40 32 56 f1 30 f0 c0 30` and 1457 ms at the start (after a restart from Mac OS X at 1.9 GHz).
+
+| Step | Programmed | Expected | Measured (60 loops) | Implied speed | Chip after the minute |
+|---|---|---|---|---|---|
+| setup | `59 30` 1.899 GHz | 1004 ms | 1004–1005 (5 loops) | 1.899 GHz | `ff 59 30 …` |
+| 1 | `5a 30` 1.920 GHz | 993 | 993–994 | 1.920 | `ff 5a 30 …` |
+| 2 | `5b 30` 1.942 GHz | 982 | 982–983 | 1.942 | `ff 5b 30 …` |
+| 3 | `5c 30` 1.963 GHz | 972 | 971–973 | 1.963 | `ff 5c 30 …` |
+| 4 | `5d 30` 1.984 GHz | 961 | 961–962 | 1.984 | `ff 5d 30 …` |
+| 5 | `5e 30` 2.006 GHz | 951 | 950–952 | 2.006 | `ff 5e 30 …` |
+| 6 | `60 30` 2.048 GHz | 931 | 930–932 | 2.049 | `ff 60 30 …` |
+| 7 | `62 30` 2.091 GHz | 912 | **926–928** | **2.056–2.060** | `ff 62 30 …` |
+
+- Steps 1–6: every loop matched the prediction to ±1 ms. No count error, no freeze.
+- **Step 7: the clock no longer follows the programming.** +43 MHz programmed gave about +10 MHz, and the spread widened to 3 ms. Something saturates at about 2.06 GHz: either the CY28508's VCO (implied 771–772 MHz) or the CPU's own PLL. The chip's lock bit (byte 0 bit 7) still read 1 (*verified*), which points to the CPU side, but it isn't proof (*inference*).
+- Steps 8–10 were **not run**: programming higher would only push further past the point where the clock follows, with no gain.
+- Slewed back down to `5e 30` with `66-back-to-5e.of`: 951 ms ×5, chip `ff 5e 30 …` (21:50).
+- Ceiling with ÷3 on this machine: **2.048 GHz exact, ~2.06 GHz saturated**. 2.006 GHz keeps ~2.5 % distance from the saturation point; 2.048 GHz only ~0.5 %.
+- Next (per the plan): `60-boot-2.0.of`, Mac OS X at 2.006 GHz (reported as 2.0 GHz / 1.0 GHz bus).
+
+## 18. Result: Mac OS X 10.4.11 at 2.006 GHz (2026-12-30, *verified*)
+
+- `60-boot-2.0.of` 21:50–21:52: chip `ff 5e 30 …`; all 8 property patches guarded against stock (`5832` ×2, `6b49d200` ×2, `35a4e900` ×4) and read back (`5e30` ×2, `77359400` ×2, `3b9aca00` ×4); one loop 951 ms; `mac-boot` at 21:52:33. SSH answered at 21:53:01.
+- `sysctl`: `hw.cpufrequency` 2 000 000 000, `hw.busfrequency` 1 000 000 000.
+- G5 Sensors (timed): cores **2.01 GHz** (rated 2.00), bus 1.00 GHz, clock chip 251 MHz, ×8.
+- Idle 30 s after boot: CPU A 43.0 °C / 46.9 W, CPU B 40.4 °C / 37.1 W.
+- The optical drive's tray opened during this boot. Cause in the ROM (*verified*, detokenized): `(mac-boot)` starts with `init-eject-key eject-key? mouse-button? or if` … `$eject` of the `cd`, `zip`, `cd1` aliases. That is the classic "hold the mouse button at startup to eject". So Open Firmware saw the eject key or the mouse button as pressed at that moment. Nothing in the system log; the drive reports normally (`drutil status`: no media). Not related to the clock (*inference*).
+- Load test at 2.0 GHz: see 18.1.
+
+### 18.1 Load test at 2.006 GHz (*verified*, 21:54:39–22:04:39, `tools/logs/load-test-2.0-20261230-2154.log`)
+
+Same test as §14.5 (two MD5 loops over a 64 MB file, G5 Sensors every 30 s, user-approved).
+
+| | 1.9 GHz (§14.5) | **2.006 GHz** |
+|---|---|---|
+| Passes, mismatches | 501 + 500, 0 | **527 + 527, 0** |
+| CPU A diode, highest | 62.2 °C | 63.3 °C (3.5 min in) |
+| CPU B diode, highest | 57.9 °C | 58.7 °C |
+| CPU A diode, last 5 minutes | 59.7–60.5 °C | 60.5–61.4 °C |
+| Power under load A / B | 69.3–71.7 / 58.5–59.5 W | 71.6–74.2 / 60.9–61.8 W |
+| Fans intake/exhaust, highest A / B | 1105/1140, 1043/1075 rpm | 1139/1175, 1068/1101 rpm |
+| U3 heatsink | 46.6 → 53.6 °C | 46.0 → 54.5 °C |
+
+- 5.3 % more MD5 passes for 5.6 % more clock. Timed speed 2.01 GHz throughout. No hang, and SSH answered every time.
+- Fan control held CPU A near its 63 °C target (one reading at 63.3 °C). The 65 °C limit was never reached, and power stayed far below the profile's 100 W.
+- Limits as in §14.5: 10 minutes, integer/memory load only.
+
+## 19. Plan: FPU and AltiVec stress test at 2.006 GHz (2026-12-30)
+
+Why: MD5 (§14.5, §18.1) only loads the integer units and memory. Cinebench R10 runs on PowerPC (a dual 2.0 GHz PowerMac7,2 scores 1516 single / 2730 multi, socamx.com, *reported*), but it is a short renderer run that doesn't check its results, and its AltiVec use is undocumented. It fits better as a performance comparison afterwards.
+
+Tool: `tools/g5-vburn.c` + `tools/g5-vburn.sh`, the Power Mac equivalent of Linpack/IntelBurnTest, built on the G5 with Xcode 2.5 (`/tmp/oc-vburn`, compiled without warnings):
+- Alternates vecLib's `cblas_dgemm` (double precision: both FPUs, fused multiply-add) and `cblas_sgemm` (single precision: AltiVec) on fixed 768 × 768 matrices.
+- Every result is hashed and must equal the first one bit for bit. The first pass's hashes are logged as the reference, and both processes should log the same ones.
+- One single-threaded process per CPU (`VECLIB_MAXIMUM_THREADS=1`); GFLOPS per pass are recorded too.
+- 15 minutes; monitoring every 30 s with G5 Sensors (temperatures, power, fans, timed speed) plus the counts.
+- Stop at once on any MISMATCH, a CPU diode ≥ 65 °C, or a lost SSH answer.
+- Expect more power than with MD5. If a CPU nears the profile's 100 W, Mac OS X's own control may slew down; the timed speed would show that.
+
+### 19.1 Result (*verified*, 22:12:40–22:27:40, `tools/logs/vburn-2.0-20261230-2212.log`)
+
+- **2 561 DGEMM + 2 561 SGEMM passes per CPU, 0 mismatches.** Both processes logged the same reference hashes (DGEMM `950448c8`, SGEMM `7e15eb53`), so the test is deterministic across CPUs.
+- Timed speed 2.01 GHz throughout; vecLib reached about 2.3–4.1 GFLOPS (double) and 2.9–9.3 GFLOPS (single) per CPU and pass.
+- With Apple's fan control: CPU A peaked at **64.8 °C** (22:16), CPU B at 60.6 °C. Power was A 73–78 W, B 62–66 W, only slightly above the MD5 test.
+- From 22:19 the CPU fans were held at about 3 000 rpm (minimum speed set in G5 Sensors), later 1 500 rpm. The CPUs settled at about 44 °C.
+- **CPU A vs B:** at the same voltage (1.43/1.44 V) A drew 54.3 A and B 45.7 A (22:15). The 12 V input currents agree (8.7 / 7.0 A). The gap was about the same at idle (42.5 vs 33.2 A, §14.2), so it is static: leakage that differs from chip to chip. Cooling by ~20 °C lowered A by 4.3 W but B by only 1.8 W, so A has more of that temperature-dependent leakage (*inference*).
+
+### 19.2 Power virus `tools/g5-pburn.c` (built, not run yet)
+
+A register/L1-only loop that keeps every unit busy each cycle: 24 `fnmsub` chains (both FPUs), 12 `vnmsubfp` chains (AltiVec float), 2 `vperm` on L1 loads, an xorshift chain with L1 loads. Each chain runs x → 2 − x², so one wrong bit spreads; every pass restarts from the same seeds and must end in the same hash. The compiled loop is 57 instructions with no spills: about 14 cycles at 4 dispatched instructions per cycle, so the FPUs and the AltiVec float unit are ~86 % busy. Only to be run with the CPU fans raised first.
+
+---
+
+## Sources
+
+The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
+
+- Apple Boot ROM updaters (links from the MacRumors list "PowerPC Mac Firmware / Boot ROM Updates"): `https://download.info.apple.com/Mac_OS_X/061-0869.20031215.5g5G3/G5FirmwareUpdate.dmg`, `https://download.info.apple.com/Mac_OS_X/061-1469.20040927.MG5fW2/PMG5UniFWU5.1.5f2.dmg`; copies and extracted images in `research/rom/`
+- CY28508 datasheet (Cypress 38-07534 Rev. \*F): `research/cy28508.pdf`
+- Apple Power Mac G5 Developer Note, November 2003: `research/devnote-nov03.pdf`
+- PowerPC74 (James Lyons), MacRumors "Overclocking the G5 CPU", page 12, and his write-up: `research/writeup.txt`
+- Linux `pmac64-cpufreq.c`: `research/linux-pmac64-cpufreq.c`
+- EveryMac: Power Mac G5 1.8 DP and 2.0 DP (PCI-X): `research/everymac-*.txt`

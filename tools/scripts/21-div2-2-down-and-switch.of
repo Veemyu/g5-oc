@@ -1,0 +1,38 @@
+\ Part 2: slew set 0 down to 1.249, then 1.198 GHz; switch to /2 there (-> 1.797 GHz).
+\ Phase 2 of the /2 plan, revised after the 0.908 GHz freeze (2026-12-30).
+\ Run only after explicit approval.
+hex
+#! confirm set 0 = 3d 32 (1.249 GHz at /3, VCO 468.5 MHz)
+32 3d 2 1 " write-clk-bytes" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 3d 32 2f f5 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1529 ms (1.25 GHz step, 1.249 GHz)
+#! timeout 30
+#! range 1482 1575
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm set 0 = 3e 35 (1.198 GHz at /3, VCO 449.3 MHz)
+35 3e 2 1 " write-clk-bytes" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 3e 35 2f f5 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1594 ms (switch point, 1.198 GHz)
+#! timeout 30
+#! range 1546 1643
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm SWITCH DIVIDER TO /2: bytes 3-4 = 2f b5 (1.198 -> 1.797 GHz at once)
+b5 2f 2 3 " write-clk-bytes" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 3e 35 2f b5 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1063 ms (after the switch, stock full speed, 1.797 GHz)
+#! timeout 30
+#! range 1030 1095
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex

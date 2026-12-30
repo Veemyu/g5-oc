@@ -1,0 +1,262 @@
+\ Ladder step 10/10: N 67 (M 30) = 2.198 GHz, VCO 824 MHz (+22.1 %),
+\ bus 1099 MHz. Then 60 timing loops (~1 minute). Needs
+\ 50-ladder-1-setup.of in this Open Firmware session.
+hex
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! expect ^66304032$
+ff95d4bc l@ .
+#! confirm RAM: full-speed N in slot ff95d4bc 66 -> 67
+67 ff95d4bc c!
+#! expect ^67304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high to 67 30 (2.198 GHz)
+" slew-high" obc $call-method
+#! confirm read the clock-chip registers (2.198 GHz)
+#! multiline
+#! expect ff 67 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note step 10 (2.198 GHz) loop 1/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 2/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 3/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 4/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 5/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 6/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 7/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 8/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 9/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 10/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 11/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 12/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 13/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 14/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 15/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 16/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 17/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 18/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 19/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 20/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 21/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 22/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 23/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 24/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 25/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 26/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 27/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 28/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 29/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 30/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 31/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 32/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 33/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 34/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 35/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 36/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 37/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 38/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 39/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 40/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 41/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 42/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 43/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 44/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 45/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 46/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 47/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 48/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 49/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 50/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 51/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 52/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 53/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 54/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 55/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 56/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 57/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 58/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 59/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! note step 10 (2.198 GHz) loop 60/60, expect about 868 ms
+#! timeout 30
+#! range 851 885
+decimal oct1 . hex
+#! confirm read the clock-chip registers (after the minute)
+#! multiline
+#! expect ff 67 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method

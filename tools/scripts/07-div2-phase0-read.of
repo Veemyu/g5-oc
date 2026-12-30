@@ -1,0 +1,34 @@
+\ Read-only (plan phase 0): how Apple initialises the clock chip, whether
+\ the ROM sets the /2 divider itself (2.0 GHz model), how row and column
+\ are chosen, and what the second clock chip (@ca) drives.
+hex
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2
+#! multiline
+#! timeout 30
+see write-clk-data
+#! multiline
+#! timeout 30
+see create-clkgen-property
+#! multiline
+#! timeout 30
+see do-clockspreading-property
+#! multiline
+#! timeout 30
+see slew-wait
+#! multiline
+#! timeout 30
+see d.d
+#! multiline
+my-clock-data 20 dump
+device-end
+#! multiline
+#! timeout 30
+ff95d538 (see)
+#! multiline
+#! timeout 30
+ff95d5dc (see)
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@ca
+#! multiline
+#! timeout 30
+.properties
+device-end

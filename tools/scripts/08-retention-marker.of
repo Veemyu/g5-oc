@@ -1,0 +1,19 @@
+\ Phase 1b: does the clock chip keep its registers across a power-off?
+\ Marker in register byte 3 (N of the inactive set 1): 56 -> 55.
+\ Set 1 is not in use; selected, it would mean 1.776 instead of 1.797 GHz.
+hex
+#! confirm opens the clock-chip node (open is just 'true')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev to hwc
+#! expect ^[1-9a-f][0-9a-f]+$
+hwc .
+#! confirm I2C read of the registers before the marker
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" hwc $call-method
+#! confirm WRITE register byte 3 (inactive set 1, N) = 55 as a marker
+55 3 " write-clk-byte" hwc $call-method
+#! confirm I2C read after the marker
+#! multiline
+#! expect ff 40 32 55 f1 30 f0 c0 30
+" .clk-data" hwc $call-method
+hwc close-dev

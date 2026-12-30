@@ -1,0 +1,12 @@
+\ Read-only: the clock table and the pointer to the current entry.
+\ Addresses from PowerPC74's write-up (PowerMac7,2); only read here.
+\ His ROM: table ff95cce8, pointer cell ff95cf60 -> ff95ccf0 (1.6 GHz).
+hex
+ff95cf60 l@ .
+#! multiline
+ff95cce8 40 dump
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2
+#! multiline
+#! timeout 30
+words
+device-end

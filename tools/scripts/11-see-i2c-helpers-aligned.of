@@ -1,0 +1,26 @@
+\ Read-only: the I2C helpers at their code addresses (name end rounded up to
+\ 8 bytes), and the method list of the I2C controller they call.
+hex
+#! multiline
+#! timeout 30
+ff95d260 (see)
+#! multiline
+#! timeout 30
+ff95cf48 (see)
+#! multiline
+#! timeout 30
+ff95d018 (see)
+#! multiline
+#! timeout 30
+ff95d178 (see)
+#! multiline
+#! timeout 30
+ff95cfb0 (see)
+#! multiline
+#! timeout 30
+ff95d1b0 (see)
+dev /u3@0,f8000000/i2c@f8001000
+#! multiline
+#! timeout 30
+words
+device-end

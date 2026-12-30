@@ -1,0 +1,24 @@
+\ Read-only: the I2C helper words behind write-clk-byte / read-clk-data,
+\ to see why the byte write had no effect. (see) only displays.
+hex
+#! multiline
+#! timeout 30
+ff95d25a (see)
+#! multiline
+#! timeout 30
+ff95cf43 (see)
+#! multiline
+#! timeout 30
+ff95d015 (see)
+#! multiline
+#! timeout 30
+ff95d172 (see)
+#! multiline
+#! timeout 30
+ff95cfa9 (see)
+#! multiline
+#! timeout 30
+ff95d1e4 (see)
+#! multiline
+#! timeout 30
+ff95d1a9 (see)

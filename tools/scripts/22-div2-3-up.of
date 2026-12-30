@@ -1,0 +1,28 @@
+\ Part 3: slew up in /2 from 1.797: 1.905 -> 2.000 GHz.
+\ Phase 2 of the /2 plan, revised after the 0.908 GHz freeze (2026-12-30).
+\ Run only after explicit approval.
+hex
+#! confirm set 0 = 3e 32 (1.905 GHz at /2, VCO 476.2 MHz)
+32 3e 2 1 " write-clk-bytes" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 3e 32 2f b5 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1003 ms (3e 32, 1.905 GHz)
+#! timeout 30
+#! range 972 1033
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm set 0 = 45 35 (2.000 GHz at /2, VCO 500.0 MHz)
+35 45 2 1 " write-clk-bytes" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 45 35 2f b5 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 955 ms (45 35, 2.000 GHz)
+#! timeout 30
+#! range 926 984
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex

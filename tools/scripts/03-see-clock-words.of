@@ -1,0 +1,38 @@
+\ Read-only: decompile the clock-chip words to find this ROM's clock table.
+\ "see" prints a definition without running it.
+hex
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2
+#! multiline
+#! timeout 30
+see spd
+#! multiline
+#! timeout 30
+see spd-cnt
+#! multiline
+#! timeout 30
+see my-clock-data
+#! multiline
+#! timeout 30
+see slew-init
+#! multiline
+#! timeout 30
+see slew-high
+#! multiline
+#! timeout 30
+see slew-low
+#! multiline
+#! timeout 30
+see set-frequency
+#! multiline
+#! timeout 30
+see .clk-data
+#! multiline
+#! timeout 30
+see read-clk-data
+#! multiline
+#! timeout 30
+see create-slewing-properties
+#! multiline
+#! timeout 30
+see do-set-frequency-high
+device-end

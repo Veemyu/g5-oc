@@ -1,0 +1,19 @@
+\ Baseline speed, then the clock chip's registers (I2C read only).
+\ Timing loop from PowerPC74's write-up: 100 million passes, result in ms.
+\ get-msecs runs off the fixed timebase, so it doesn't change with the clock.
+#! timeout 30
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! timeout 30
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+dev /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2
+#! timeout 30
+spd
+device-end
+#! confirm opens the clock-chip node (its open is just 'true') to read it
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value hwc
+#! expect ^[1-9a-f][0-9a-f]+$
+hwc .
+#! confirm I2C read of the clock-chip registers via .clk-data (no write)
+#! multiline
+" .clk-data" hwc $call-method
+hwc close-dev

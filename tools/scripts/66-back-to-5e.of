@@ -1,0 +1,36 @@
+\ Slew back down from N 62 to the tested N 5e (2.006 GHz).
+hex
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! expect ^62304032$
+ff95d4bc l@ .
+#! confirm RAM: full-speed N in slot ff95d4bc 62 -> 5e
+5e ff95d4bc c!
+#! expect ^5e304032$
+ff95d4bc l@ .
+#! confirm Apple's slew-high down to 5e 30 (2.006 GHz)
+" slew-high" obc $call-method
+#! confirm read the clock-chip registers (2.006 GHz)
+#! multiline
+#! expect ff 5e 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note back at 2.006 GHz loop 1/5, expect about 951 ms
+#! timeout 30
+#! range 932 970
+decimal oct1 . hex
+#! note back at 2.006 GHz loop 2/5, expect about 951 ms
+#! timeout 30
+#! range 932 970
+decimal oct1 . hex
+#! note back at 2.006 GHz loop 3/5, expect about 951 ms
+#! timeout 30
+#! range 932 970
+decimal oct1 . hex
+#! note back at 2.006 GHz loop 4/5, expect about 951 ms
+#! timeout 30
+#! range 932 970
+decimal oct1 . hex
+#! note back at 2.006 GHz loop 5/5, expect about 951 ms
+#! timeout 30
+#! range 932 970
+decimal oct1 . hex

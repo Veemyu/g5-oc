@@ -1,0 +1,31 @@
+\ Part 1: open, check stock, high voltage, make the inactive set 1 safe.
+\ Phase 2 of the /2 plan. DRAFT: run only after explicit approval.
+hex
+#! confirm opens the clock-chip node; handle 'ofc' stays open for parts 2-4
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value ofc
+#! expect ^[1-9a-f][0-9a-f]+$
+ofc .
+#! confirm read: must be stock
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1457 ms (stock Reduced, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm Apple's slew-init (opens both CPU voltage chips)
+" slew-init" ofc $call-method
+#! confirm Apple's set-voltage HIGH on both CPUs
+1 " set-voltage" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm set 1 safe: bytes 3-4 = 2f f5 (divider bit stays /3)
+f5 2f 2 3 " write-clk-bytes" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 40 32 2f f5 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1457 ms (unchanged, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex

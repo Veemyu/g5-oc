@@ -1,0 +1,8 @@
+\ Read-only: the predicted clock table (n-m-adr at ff95d728 holds ff95d4b4)
+\ and get-n-m decompiled by address.
+hex
+#! multiline
+ff95d480 c0 dump
+#! multiline
+#! timeout 30
+ff95d740 (see)

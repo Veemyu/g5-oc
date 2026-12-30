@@ -1,0 +1,4 @@
+\ Read-only: memory holding the I2C helper values (cf43, cfa9, d015, buffers).
+hex
+#! multiline
+ff95cf40 160 dump

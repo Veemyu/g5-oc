@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Generate the Open Firmware scripts for the clock ladder above 1.9 GHz (/3 only).
+
+    python3 tools/gen_ladder.py        writes tools/scripts/50-*.of, 51-55, 61-65 (to 2.2 GHz),
+                                       60-boot-2.0.of
+
+Each step raises the full-speed N in the RAM slot by one (M stays 0x30), slews there
+with Apple's slew-high, checks the chip and runs 60 timing loops (~1 minute).
+"""
+import os
+
+XTAL = 14.31818 * 26.823
+K_MS_GHZ = 1907.5            # timing loop: ms x GHz, from 1004.5 ms at 1.899 GHz
+LOOPS = 60
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts")
+CHIP = '" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2"'
+
+
+def ghz(n):
+    return XTAL * n / 0x30 / 3 * 8 / 1000
+
+
+def timing(label, n, count):
+    ms = K_MS_GHZ / ghz(n)
+    out = []
+    for i in range(1, count + 1):
+        out += [f"#! note {label} loop {i}/{count}, expect about {ms:.0f} ms",
+                "#! timeout 30",
+                f"#! range {round(ms * 0.98)} {round(ms * 1.02)}",
+                "decimal oct1 . hex"]
+    return out
+
+
+def regs(n, why):
+    return [f"#! confirm read the clock-chip registers ({why})", "#! multiline",
+            f"#! expect ff {n:02x} 30 56 f1 30 f0 c0 30", f'" .clk-data" obc $call-method']
+
+
+def setup():
+    return [
+        "\\ Ladder above 1.9 GHz, part 1: stock check, timing words, 1.899 GHz.",
+        "\\ /3 only (no divider change); RAM and chip only: the power button",
+        "\\ undoes everything. Run only after approval.",
+        "hex",
+        "#! confirm opens the clock-chip node (handle 'obc')",
+        f"{CHIP} open-dev value obc",
+        "#! expect ^[1-9a-f][0-9a-f]+$", "obc .",
+        "#! confirm read: must be stock", "#! multiline",
+        "#! expect ff 40 32 56 f1 30 f0 c0 30", '" .clk-data" obc $call-method',
+        "#! expect ^ff95d4b4$", "ff95d728 l@ .",
+        "#! expect ^deadbeef$", "ff95d4bc l@ .",
+        "#! note timing words: 10^8 loop passes; a wrong count adds 10000 ms",
+        ": oct0 0 5f5e100 0 do 1+ loop 5f5e100 <> 2710 and ;",
+        ": oct1 get-msecs oct0 get-msecs rot - + ;",
+        "#! note expect about 1457 ms (stock Reduced, 1.311 GHz)",
+        "#! timeout 30", "#! range 1413 1501", "decimal oct1 . hex",
+        "#! confirm Apple's slew-init (before re-pointing; it recomputes n-m-adr)",
+        '" slew-init" obc $call-method',
+        "#! confirm RAM: entry 59 30 40 32 (1.899 GHz) into slot ff95d4bc",
+        "59304032 ff95d4bc l!",
+        "#! expect ^59304032$", "ff95d4bc l@ .",
+        "#! confirm RAM: point n-m-adr (ff95d728) at ff95d4bc",
+        "ff95d4bc ff95d728 l!",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        "#! confirm Apple's slew-high to 59 30 (1.899 GHz)",
+        '" slew-high" obc $call-method',
+    ] + regs(0x59, "1.899 GHz") + timing("1.899 GHz", 0x59, 5)
+
+
+def step(k, n, prev=None, total=5):
+    prev = n - 1 if prev is None else prev
+    f, vco = ghz(n), XTAL * n / 0x30
+    head = [
+        f"\\ Ladder step {k}/{total}: N {n:02x} (M 30) = {f:.3f} GHz, VCO {vco:.0f} MHz"
+        f" (+{(vco / 675 - 1) * 100:.1f} %),",
+        f"\\ bus {f * 500:.0f} MHz. Then {LOOPS} timing loops (~1 minute). Needs",
+        "\\ 50-ladder-1-setup.of in this Open Firmware session.",
+        "hex",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        f"#! expect ^{prev:02x}304032$", "ff95d4bc l@ .",
+        f"#! confirm RAM: full-speed N in slot ff95d4bc {prev:02x} -> {n:02x}",
+        f"{n:02x} ff95d4bc c!",
+        f"#! expect ^{n:02x}304032$", "ff95d4bc l@ .",
+        f"#! confirm Apple's slew-high to {n:02x} 30 ({f:.3f} GHz)",
+        '" slew-high" obc $call-method',
+    ]
+    return (head + regs(n, f"{f:.3f} GHz") + timing(f"step {k} ({f:.3f} GHz)", n, LOOPS)
+            + regs(n, "after the minute"))
+
+
+def back(n, prev):
+    f = ghz(n)
+    return [
+        f"\\ Slew back down from N {prev:02x} to the tested N {n:02x} ({f:.3f} GHz).",
+        "hex",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        f"#! expect ^{prev:02x}304032$", "ff95d4bc l@ .",
+        f"#! confirm RAM: full-speed N in slot ff95d4bc {prev:02x} -> {n:02x}",
+        f"{n:02x} ff95d4bc c!",
+        f"#! expect ^{n:02x}304032$", "ff95d4bc l@ .",
+        f"#! confirm Apple's slew-high down to {n:02x} 30 ({f:.3f} GHz)",
+        '" slew-high" obc $call-method',
+    ] + regs(n, f"{f:.3f} GHz") + timing(f"back at {f:.3f} GHz", n, 5)
+
+
+def patch(label, prop, pkg, var, old, new, width="l"):
+    get = "drop" if width == "l" else "+ 2 -"
+    return ["#! depth 3", f'" {prop}" {pkg} get-package-property',
+            "#! depth 2", "#! expect ^0$", ".", f"{get} value {var}",
+            f"#! expect ^{old}$", f"{var} {width}@ .",
+            f"#! confirm patch {label} {old} -> {new}", f"{new} {var} {width}!",
+            f"#! expect ^{new}$", f"{var} {width}@ ."]
+
+
+def boot(n):
+    f = ghz(n)
+    cpu, bus = 2000000000, 1000000000
+    out = [
+        f"\\ Boot Mac OS X at {f:.3f} GHz (entry {n:02x} 30 40 32), after step 5 passed.",
+        "\\ Reported as 2.0 GHz / 1.0 GHz bus, like Apple's dual 2.0 (real speed",
+        f"\\ {f:.4f} GHz). RAM patches only; a restart or the power button undoes it.",
+        "hex",
+        "#! expect ^ff95d4bc$", "ff95d728 l@ .",
+        f"#! expect ^{n:02x}304032$", "ff95d4bc l@ .",
+    ] + regs(n, "before the patches") + [
+        "#! depth 2", f"{CHIP} find-package",
+        "#! depth 1", "#! expect ^(-1|ffffffff)$", ".", "value oc-hwp",
+    ]
+    out += patch("Mac OS X's full-speed clock bytes", "platform-do-set-frequency-high",
+                 "oc-hwp", "oc-fhi", "5832", f"{n:02x}30", "w")
+    out += patch("the full-speed compare value", "platform-do-get-frequency",
+                 "oc-hwp", "oc-fgf", "5832", f"{n:02x}30", "w")
+    for c in (0, 1):
+        out += ["#! depth 2", f'" /cpus/@{c}" find-package',
+                "#! depth 1", "#! expect ^(-1|ffffffff)$", ".", f"value oc-c{c}"]
+        out += patch(f"/cpus/@{c} clock-frequency", "clock-frequency", f"oc-c{c}",
+                     f"oc-c{c}cf", "6b49d200", f"{cpu:x}")
+        out += patch(f"/cpus/@{c} bus-frequency", "bus-frequency", f"oc-c{c}",
+                     f"oc-c{c}bf", "35a4e900", f"{bus:x}")
+        out += patch(f"/cpus/@{c} config-bus-frequency", "config-bus-frequency",
+                     f"oc-c{c}", f"oc-c{c}cb", "35a4e900", f"{bus:x}")
+    out += timing(f"{f:.3f} GHz before boot", n, 1) + [
+        "obc close-dev",
+        "#! note mac-boot never answers 'ok': the client's timeout STOP here is expected",
+        "#! timeout 20",
+        f"#! confirm BOOT Mac OS X (mac-boot) at {f:.3f} GHz",
+        "mac-boot",
+    ]
+    return out
+
+
+def write(name, lines):
+    with open(os.path.join(HERE, name), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("wrote", name, len(lines), "lines")
+
+
+if __name__ == "__main__":
+    write("50-ladder-1-setup.of", setup())
+    for k, n in enumerate(range(0x5a, 0x5f), 1):
+        write(f"5{k}-ladder-step-{n:02x}.of", step(k, n))
+    write("60-boot-2.0.of", boot(0x5e))
+    # Second ladder, 2.006 -> 2.2 GHz in five steps (user request).
+    prev = 0x5e
+    for k, n in enumerate([0x60, 0x62, 0x64, 0x66, 0x67], 6):
+        write(f"{55 + k}-ladder-step-{n:02x}.of", step(k, n, prev, 10))
+        prev = n
+    write("66-back-to-5e.of", back(0x5e, 0x62))

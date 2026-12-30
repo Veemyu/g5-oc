@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "created": "2026-12-30T17:24:51",
+  "host": "via hold",
+  "newline": "cr",
+  "error_response": " \nofwc-no-such-word, unknown word\n ok\n0 > ",
+  "ok_on_error": true,
+  "compile_response": "  ok\n0 ] "
+}

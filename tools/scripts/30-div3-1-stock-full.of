@@ -1,0 +1,36 @@
+\ 1.9 GHz part 1: stock check, then Apple's slew-high to stock full speed (1.8 GHz).
+\ /3 only (no divider change); Apple's slew-high / slew-low; RAM-only patches.
+\ Run only after explicit approval.
+hex
+#! confirm opens the clock-chip node; handle 'ofc' stays open for parts 2-3
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value ofc
+#! expect ^[1-9a-f][0-9a-f]+$
+ofc .
+#! confirm read: must be stock
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1457 ms (stock Reduced, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! expect ^ff95d4b4$
+ff95d728 l@ .
+#! expect ^58324032$
+ff95d4b4 l@ .
+#! expect ^deadbeef$
+ff95d4bc l@ .
+#! confirm Apple's slew-init (opens voltage chips, n-m-adr = ff95d4b4)
+" slew-init" ofc $call-method
+#! expect ^ff95d4b4$
+ff95d728 l@ .
+#! confirm Apple's slew-high with the stock entry 58 32 (stock full speed)
+" slew-high" ofc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 58 32 56 f1 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1060 ms (stock full speed, 1.803 GHz)
+#! timeout 30
+#! range 1027 1092
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex

@@ -1,0 +1,159 @@
+\ Phase 4 DRAFT: boot Mac OS X at 1.9 GHz (/3, entry 59 30 40 32).
+\ RAM patches only; a restart (power button) undoes everything.
+\ Each patch: guard (old value), write, read back. Run only after approval.
+hex
+#! confirm opens the clock-chip node (handle 'obc')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value obc
+#! expect ^[1-9a-f][0-9a-f]+$
+obc .
+#! confirm read: must be stock
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note expect about 1457 ms (stock Reduced, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! expect ^ff95d4b4$
+ff95d728 l@ .
+#! expect ^deadbeef$
+ff95d4bc l@ .
+#! confirm Apple's slew-init (before re-pointing n-m-adr; it recomputes it)
+" slew-init" obc $call-method
+#! confirm RAM: entry 59 30 40 32 (1.9 GHz / stock Reduced) into slot ff95d4bc
+59304032 ff95d4bc l!
+#! expect ^59304032$
+ff95d4bc l@ .
+#! confirm RAM: point n-m-adr (ff95d728) at ff95d4bc
+ff95d4bc ff95d728 l!
+#! expect ^ff95d4bc$
+ff95d728 l@ .
+#! depth 2
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" find-package
+#! depth 1
+#! expect ^(-1|ffffffff)$
+.
+value oc-hwp
+#! depth 3
+" platform-do-set-frequency-high" oc-hwp get-package-property
+#! depth 2
+#! expect ^0$
+.
++ 2 - value oc-fhi
+#! expect ^5832$
+oc-fhi w@ .
+#! confirm patch Mac OS X's full-speed clock bytes 58 32 -> 59 30
+5930 oc-fhi w!
+#! expect ^5930$
+oc-fhi w@ .
+#! depth 3
+" platform-do-get-frequency" oc-hwp get-package-property
+#! depth 2
+#! expect ^0$
+.
++ 2 - value oc-fgf
+#! expect ^5832$
+oc-fgf w@ .
+#! confirm patch the full-speed compare value 58 32 -> 59 30
+5930 oc-fgf w!
+#! expect ^5930$
+oc-fgf w@ .
+#! depth 2
+" /cpus/@0" find-package
+#! depth 1
+#! expect ^(-1|ffffffff)$
+.
+value oc-c0
+#! depth 3
+" clock-frequency" oc-c0 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c0cf
+#! expect ^6b49d200$
+oc-c0cf l@ .
+#! confirm patch /cpus/@0 clock-frequency 1.8 -> 1.9 GHz
+713fb300 oc-c0cf l!
+#! expect ^713fb300$
+oc-c0cf l@ .
+#! depth 3
+" bus-frequency" oc-c0 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c0bf
+#! expect ^35a4e900$
+oc-c0bf l@ .
+#! confirm patch /cpus/@0 bus-frequency 900 -> 950 MHz
+389fd980 oc-c0bf l!
+#! expect ^389fd980$
+oc-c0bf l@ .
+#! depth 3
+" config-bus-frequency" oc-c0 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c0cb
+#! expect ^35a4e900$
+oc-c0cb l@ .
+#! confirm patch /cpus/@0 config-bus-frequency 900 -> 950 MHz
+389fd980 oc-c0cb l!
+#! expect ^389fd980$
+oc-c0cb l@ .
+#! depth 2
+" /cpus/@1" find-package
+#! depth 1
+#! expect ^(-1|ffffffff)$
+.
+value oc-c1
+#! depth 3
+" clock-frequency" oc-c1 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c1cf
+#! expect ^6b49d200$
+oc-c1cf l@ .
+#! confirm patch /cpus/@1 clock-frequency 1.8 -> 1.9 GHz
+713fb300 oc-c1cf l!
+#! expect ^713fb300$
+oc-c1cf l@ .
+#! depth 3
+" bus-frequency" oc-c1 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c1bf
+#! expect ^35a4e900$
+oc-c1bf l@ .
+#! confirm patch /cpus/@1 bus-frequency 900 -> 950 MHz
+389fd980 oc-c1bf l!
+#! expect ^389fd980$
+oc-c1bf l@ .
+#! depth 3
+" config-bus-frequency" oc-c1 get-package-property
+#! depth 2
+#! expect ^0$
+.
+drop value oc-c1cb
+#! expect ^35a4e900$
+oc-c1cb l@ .
+#! confirm patch /cpus/@1 config-bus-frequency 900 -> 950 MHz
+389fd980 oc-c1cb l!
+#! expect ^389fd980$
+oc-c1cb l@ .
+#! confirm Apple's slew-high with entry 59 30 (1.899 GHz) so Open Firmware and Mac OS X agree
+" slew-high" obc $call-method
+#! confirm read the clock-chip registers (I2C read)
+#! multiline
+#! expect ff 59 30 56 f1 30 f0 c0 30
+" .clk-data" obc $call-method
+#! note expect about 1004 ms (1.899 GHz)
+#! timeout 30
+#! range 973 1035
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+obc close-dev
+#! note mac-boot never answers 'ok': the client's timeout STOP here is expected
+#! timeout 20
+#! confirm BOOT Mac OS X (mac-boot) at 1.9 GHz
+mac-boot

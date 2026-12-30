@@ -1,0 +1,19 @@
+\ Write test with Apple's 3-byte path (like set-frequency), inactive set 1 only.
+\ Bytes 3-4: 56 f1 -> 55 f2 (N1 85, M1 50, divider bit stays 1 = /3).
+\ Set 1 would then mean 1.741 GHz instead of 1.797 GHz if ever selected.
+hex
+#! confirm opens the clock-chip node (open is just 'true')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev to hwc
+#! expect ^[1-9a-f][0-9a-f]+$
+hwc .
+#! confirm I2C read before the write
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" hwc $call-method
+#! confirm WRITE bytes 3-4 (inactive set 1) = 55 f2; divider bit stays /3
+f2 55 2 3 " write-clk-bytes" hwc $call-method
+#! confirm I2C read after the write
+#! multiline
+#! expect ff 40 32 55 f2 30 f0 c0 30
+" .clk-data" hwc $call-method
+hwc close-dev

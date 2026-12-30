@@ -1,0 +1,28 @@
+\ Return path: back to stock from parts 2-4. Revised: the divider switches back
+\ at VCO 449 MHz (1.797 GHz at /2 <-> 1.198 GHz at /3), never lower.
+hex
+#! confirm set 0 = 3e 35 (1.797 GHz at /2, or 1.198 GHz if still at /3)
+35 3e 2 1 " write-clk-bytes" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm divider back to /3: bytes 3-4 = 2f f5 (1.797 -> 1.198 GHz at once)
+f5 2f 2 3 " write-clk-bytes" ofc $call-method
+#! confirm set 0 back to stock Reduced 40 32 (1.311 GHz)
+32 40 2 1 " write-clk-bytes" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm Apple's set-voltage LOW on both CPUs
+0 " set-voltage" ofc $call-method
+#! confirm wait for the slewing-done signal
+" slew-wait" ofc $call-method
+#! confirm set 1 back to its default: bytes 3-4 = 56 f1
+f1 56 2 3 " write-clk-bytes" ofc $call-method
+#! confirm read: must be stock again
+#! multiline
+#! expect ff 40 32 56 f1 30 f0 c0 30
+" .clk-data" ofc $call-method
+#! note expect about 1457 ms (stock, 1.311 GHz)
+#! timeout 30
+#! range 1413 1501
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+ofc close-dev

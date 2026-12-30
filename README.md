@@ -1,0 +1,77 @@
+# g5-oc
+
+**Overclocking a dual 1.8 GHz Power Mac G5 from Open Firmware, to 2.0 GHz.**
+The CPU clock chip is reprogrammed in RAM through Apple's own slewing code,
+then Mac OS X boots at the new speed. Nothing is flashed.
+
+> [!WARNING]
+> This runs the CPUs and the bus above their rating, and the clock chip's VCO
+> about 11 % above its spec. It worked on one machine; yours may freeze or
+> behave differently. Use at your own risk.
+
+> [!NOTE]
+> Every change lives in RAM and in the clock chip. Hold the power button until
+> the Mac is off, and it starts at stock speed again.
+
+## Results
+
+My test machine is a PowerMac7,2 with two 1.8 GHz PowerPC 970 (130 nm),
+Boot ROM 5.1.5f0 and Mac OS X 10.4.11.
+
+| CPU | Bus | Open Firmware | Mac OS X | Stress tests (0 errors) |
+| --- | --- | --- | --- | --- |
+| 1.8 GHz | 900 MHz | stock | stock | |
+| 1.9 GHz | 950 MHz | stable | boots | 10 min MD5, CPU max 62 °C |
+| **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, CPU max 64.8 °C |
+| 2.05 GHz | 1.02 GHz | stable for 1 min | not tried | |
+
+Above about 2.06 GHz the clock no longer follows the programmed value. The
+chip's ÷2 divider, which would keep its VCO in spec, can't be used on this
+board: switching it while running freezes the Mac, and the Boot ROM never
+sets it ([details](FINDINGS.md#15-boot-rom-analysis-is-there-a-2-path-2026-12-30-read-only)).
+
+## How it works
+
+- The CY28508 clock chip drives the CPUs: CPU = 8 × chip output, bus = CPU / 2.
+- Open Firmware keeps a table of the chip's N/M values for full speed and for
+  Reduced, and slews smoothly between them.
+- The scripts point that table at a new entry in RAM, call Apple's
+  `slew-high`, patch the speeds Mac OS X reads, and run `mac-boot`.
+
+## Quick start
+
+On the G5, enter Open Firmware (Cmd-Option-O-F) and type:
+
+```
+" enet:telnet,192.168.1.50" io
+```
+
+Use the G5's own IP address. Then, on another Mac, in two terminals:
+
+```sh
+python3 tools/ofw_console.py hold --host 192.168.1.50
+python3 tools/ofw_console.py session --via
+```
+
+In the session: `%probe` once, then `%run` the scripts `50`, `51` to `55` and
+`60-boot-2.0.of` from `tools/scripts/`, in that order. Every write asks for `yes`. The scripts check the stock values first and stop
+if anything differs; the addresses are for Boot ROM 5.1.5f0.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [FINDINGS.md](FINDINGS.md) | Everything measured: clock chip, Boot ROM, tests, open questions |
+| [tools/README.md](tools/README.md) | The echo-checked Open Firmware console and the Boot ROM tools |
+| [tools/scripts/](tools/scripts/) | Open Firmware scripts, numbered in the order they were used |
+| [tools/](tools/) | Stress tests for Mac OS X: `g5-load-test.sh` (MD5), `g5-vburn` (FPU/AltiVec), `g5-pburn` (power virus) |
+
+Temperatures, power and the real clock speed were read with
+[G5 Sensors](https://github.com/Veemyu/G5-sensors).
+
+Thanks to PowerPC74 for the original Open Firmware clock method in the MacRumors
+thread [Overclocking the G5 CPU](https://forums.macrumors.com/threads/overclocking-the-g5-cpu.2363051/).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

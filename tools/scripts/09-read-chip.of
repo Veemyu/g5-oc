@@ -1,0 +1,12 @@
+\ Read-only: clock-chip registers (I2C read) and the timing loop.
+hex
+#! timeout 30
+decimal get-msecs 0 100000000 0 do 1+ loop drop get-msecs swap - . hex
+#! confirm opens the clock-chip node (open is just 'true')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value hwc
+#! expect ^[1-9a-f][0-9a-f]+$
+hwc .
+#! confirm I2C read of the clock-chip registers (no write)
+#! multiline
+" .clk-data" hwc $call-method
+hwc close-dev
