@@ -14,8 +14,10 @@
 # $WORK. "reference" makes three if there are none: gcc on a large C file, gzip and bzip2.
 # Add your own for programs that matter to you.
 #
-# check returns 0 if all results were right and 1 if not. It names the first wrong byte,
-# as a flipped bit is the usual thing. Results: DIR/found.<cpu>. Ctrl-C stops it.
+# check returns 0 if all results were right and 1 if not. It names the first wrong bytes
+# and what they should be, as a flipped bit is the usual thing. Results: DIR/found.<cpu>,
+# of the last run only. The first ten or so wrong outputs of every run are kept whole in
+# DIR/wrong/<date>-<time>/; delete them yourself. Ctrl-C stops it.
 command=$1 dir=$2
 [ -n "$dir" ] && [ -d "$dir" -o "$command" = reference ] ||
     { sed -n '2,/^command=/p' "$0" 2>/dev/null | sed '$d;s/^# \{0,1\}//'; exit 2; }
@@ -76,6 +78,25 @@ begun=`date +%s`
 end=$((begun + seconds))
 cpus=`sysctl -n hw.ncpu`
 rm -f "$WORK"/found.*
+kept="$WORK/wrong/`date +%Y%m%d-%H%M%S`"
+
+# differences OUTPUT RIGHT: the first three wrong bytes, how many there are, the sizes if
+# they are not the same.
+differences() {
+    bytes=`cmp -l "$1" "$2" 2>/dev/null | awk '
+        function number(octal,   i, n) {
+            for (i = 1; i <= length(octal); i++) n = n * 8 + substr(octal, i, 1)
+            return n
+        }
+        NR <= 3 { printf("%sbyte %d is 0x%02x, not 0x%02x", (NR > 1) ? "; " : "", $1,
+                         number($2), number($3)) }
+        NR > 1000 { exit }
+        END { if (NR > 3) printf("; %s bytes differ", (NR > 1000) ? "over 1000" : NR) }'`
+    size=`wc -c <"$1" | tr -d ' '` full=`wc -c <"$2" | tr -d ' '`
+    [ "$size" = "$full" ] || bytes="$bytes${bytes:+; }$size bytes long, not $full"
+    # Nothing, though the status was 0: then the first comparison was wrong, not the output.
+    echo "${bytes:-the output is right when compared again}"
+}
 
 # Goes round all the work; each CPU begins with another one.
 work() {
@@ -87,11 +108,15 @@ work() {
             name=`basename "$right" .right`
             run "$name" "$WORK/cpu$1"
             status=$?
+            seconds=$((`date +%s` - begun))
             result=ok
-            [ $status = 0 ] && cmp -s "$WORK/cpu$1.out" "$right" ||
-                result="MISMATCH, status $status, `cmp "$WORK/cpu$1.out" "$right" 2>&1 |
-                    sed 's/.* differ: //; s/.*EOF on.*/too short/' | head -1`"
-            echo "$((`date +%s` - begun)) s, $name: $result" >>"$WORK/found.$1"
+            if [ $status != 0 ] || ! cmp -s "$WORK/cpu$1.out" "$right"; then
+                result="MISMATCH, status $status, `differences "$WORK/cpu$1.out" "$right"`"
+                mkdir -p "$kept"
+                [ `ls "$kept" | wc -l` -ge 10 ] ||
+                    mv "$WORK/cpu$1.out" "$kept/$name.${seconds}s.cpu$1"
+            fi
+            echo "$seconds s, $name: $result" >>"$WORK/found.$1"
         done
     done
 }
@@ -119,4 +144,5 @@ while [ -n "`jobs -r`" ]; do
 done
 wrong=`count MISMATCH`
 echo "`count .` results at `mhz` MHz, $wrong wrong"
+[ $wrong = 0 ] || echo "`ls "$kept" | wc -l | tr -d ' '` wrong outputs kept in $kept"
 [ $wrong = 0 ]
