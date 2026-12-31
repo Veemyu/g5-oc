@@ -829,6 +829,13 @@ A code generator that always writes the same files for the same input (it unpack
 
 **Open:** the same test at every speed, 1.9 and 2.0 GHz included.
 
+### 24.1 2.0 GHz nvramrc for the retest (2026-12-31 13:40)
+
+- The user ran `uninstall.sh` and restarted: Mac OS X at stock (`sysctl` 1 800 000 000 / 900 000 000, `use-nvramrc?` false, `boot-command` `mac-boot`).
+- New `tools/nvramrc/g5-oc-2.0.nvramrc` with the word `oc-2.0`: the same code as the 2.05 GHz script, with the values of the 2.0 GHz boot (`60-boot-2.0.of`, §18): table entry `5e 30 40 32`, Mac OS X's clock bytes `5e30`, `clock-frequency` `77359400`, `bus-frequency`/`config-bus-frequency` `3b9aca00` (reported 2.0/1.0 GHz; the chip gives 2.006/1.003 GHz). Stored without comments it is 1 194 bytes; checked with Tiger's `grep`/`sed` on the G5.
+- `install.sh` now takes the speed: `sh install.sh 2.0` or `sh install.sh 2.05`.
+- This script itself wasn't typed in Open Firmware first (unlike §23.1). It only changes the values, and 2.0 GHz booted from those values before (§18). If it doesn't boot: Cmd-Option-P-R.
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
