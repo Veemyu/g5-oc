@@ -388,6 +388,7 @@ Correction: the fan speeds first noted here (1450/1500 rpm) were the `current-va
 - Processor bin `26F` "Normal (1.8 GHz 100W)", source "MPU EEPROM".
 - CPU fan control `input-target` 63.0 °C, `input-max` 65.0 °C, `power-max` 100 W.
 - The profile also contains datasets for 1.6 GHz (`18F`) and 2.0 GHz (`34C`/`34B`/`34A`) modules, and a config "Dual 2Gz U3 Heavy".
+- **U3 chipset:** one fan only, the "U3/Backside Fan" (control `18688`, PWM; G5 Sensors calls it "Back of the logic board"). Its loop (`ctrlloop-id` 4, `PowerMac7_2_PIDCtrlLoop`) reads sensor 7 "U3 HEATSINK" and aims at **65.0 °C**, output 20–100 %, every 5 s. No other loop reads sensor 7; the CPU fans follow only their own CPU's temperature and power. Below the target the fan stays at its 20 % floor: at a U3 of 52.9 °C (§24.3) G5 Sensors showed "asked for 20 %". The config "Dual 2Gz U3 Heavy" would use another loop instead (`U3TwinsPIDCtrlLoop`, id 7: 75.0 °C, 20–80 %, every second); this Mac runs loop 4 (*verified*, `ioreg` 2026-12-31 at 2.05 GHz).
 
 ### 14.4 Load test plan (refines 13.2 step 2; needs approval)
 
