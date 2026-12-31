@@ -850,6 +850,23 @@ The user ran `install.sh 2.0` and restarted: `sysctl` 2 000 000 000 / 1 000 000 
 - Monitoring note: Tiger's `ps -p PID` returns 0 even when the process is gone, so a loop "while the test runs" has to look for the PID in its output.
 - **Next:** the same `translate 600` at 2.05 GHz, as a sanity check of §24 (with temperatures this time).
 
+### 24.3 Result: the same test at 2.05 GHz, 4 wrong, always the same byte (*verified*, 2026-12-31 15:22–15:32)
+
+The user ran `install.sh 2.05` and restarted: `sysctl` 2 048 000 000 / 1 024 000 000, G5 Sensors timed 2.05 GHz. Then `g5-repeat.sh check translate 600`, as in §24.2:
+
+| `hw.cpufrequency` | Results | Wrong | CPU A max | CPU B max |
+|---|---|---|---|---|
+| 2 000 000 000 (§24.2) | 260 | **0** | 47.9 °C, 74.0 W | 46.6 °C, 63.9 W |
+| 2 048 000 000 | 277 | **4** | 52.7 °C, 75.8 W | 50.2 °C, 65.4 W |
+
+- The four wrong results, at 21, 57, 83 and 247 s: twice the 11 MB file at byte 7 392 039 (line 266 310), twice the 15 MB file at byte 10 010 874 (line 361 977). Nothing in the last six minutes.
+- **Always the same place.** In both files the right byte there is `0x70` (`p`), the first letter of a struct name in a cast (`sa0 = ((struct s_p…`), in the same piece of code, which is in both inputs. §24 had found `0x71` instead of `0x70`, the lowest bit; the wrong bytes of this run weren't kept (`g5-repeat.sh` overwrites them), so that it is the same bit here is likely but not checked.
+- So it isn't random noise in memory: one particular calculation in the translator goes wrong now and then at 2.05 GHz (*inference*). The other 11 MB / 15 MB of every run were right.
+- Not the heat, as far as one run shows: the errors came in the first four minutes, while the CPUs were warming up (44 → 53 °C), and none came later at the highest temperatures.
+- 4 of 277 (1.4 %) is less than §24's 7 of 22; those runs did more (unpacking, MD5 of the files), and some of their errors were in the MD5 itself.
+- 2.0 GHz: 0 of 283 translations so far. At 2.05 GHz's rate, about 4 would have been expected; 0 happens by chance with about 2 % probability (Poisson). That makes 2.0 GHz clearly better, not proven free of errors.
+- **Next:** back to 2.0 GHz and the longer run (`check translate 3600`).
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
