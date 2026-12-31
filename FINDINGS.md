@@ -689,6 +689,7 @@ Each loop is one assembly block with fixed registers (`tools/gen_vtest.py`), 12 
 
 - **3 853 + 3 860 passes, 0 mismatches.** Both CPUs logged the same reference hash as at 2.006 GHz (`665823d96a8367d6`), so the results at 2.048 GHz are bit-identical to those at the lower clock.
 - Timed speed 2.05 GHz throughout. **CPU A 84.2–87.3 W (61 A)**, max 53.0 °C; **CPU B 75–77 W**, max 51.6 °C; fans 1 500 rpm.
+- Preliminary result with a real program at this clock: §24.
 
 ---
 
@@ -802,6 +803,31 @@ Caveats: the PRAM battery is weak (§2); if NVRAM is lost, the Mac simply boots 
 - **NVRAM use:** `nvramrc` is 1 195 bytes of text (1 204 with its name), plus ~50 bytes for the two settings. All Open Firmware settings together (`nvram -p`) went from 910 to 2 112 bytes.
 - **NVRAM size:** the device node `nvram@0,fff04000` has `#bytes` `0x2000`: an **8 KB** image, kept in the Boot ROM flash at `fff04000` in a 16 KB region (the ROM's `nv` section, §15.1; most likely two 8 KB banks the flash driver alternates, *inference*).
 - How the space is managed (detokenized ROM, *verified*): Open Firmware stores each setting as `name=value` plus a 0 byte in its partition (`add2part`); when the partition is full it grows into the free-space partition (`find-part-space`, `expand-part`) and otherwise reports "Insufficient free-space in nvram". The sizes of the other partitions (Classic PRAM, system data, free space) aren't visible from Mac OS X without root; reading the partition headers in Open Firmware (`fff04000` onwards, read-only) would give the exact free space.
+
+---
+
+## 24. Preliminary result: a real program at 2.05 GHz (2026-12-31)
+
+**Preliminary:** one program, one day. Every speed will be tested again, one by one.
+
+A code generator that always writes the same files for the same input (it unpacks a zip archive of 1.0 or 1.4 MB and writes 330,000 or 450,000 lines of C, 11 or 15 MB) was run again and again on the G5, in Mac OS X. The MD5 of all its files was compared with that from another machine. Same program, same input files, checked by MD5.
+
+| `hw.cpufrequency` | Load | Runs | Wrong |
+|---|---|---|---|
+| 2 048 000 000 | both CPUs | 10 | **5** |
+| 2 048 000 000 | one CPU | 12 | **2** |
+| 1 800 000 000, after a restart at stock | both CPUs | 20 | **0** |
+
+- 7 of 22 runs wrong at 2.05 GHz, none of 20 at stock (*verified*). The right runs at 2.05 GHz matched the other machine byte for byte.
+- Nothing crashed. It showed because a compiler stumbled over a misspelled name in a generated file.
+- What the errors look like: one wrong byte in 11 MB, `0x71` instead of `0x70`; in the file that didn't compile `0x75` instead of `0x74`. Both are the lowest bit of a byte. In the other four wrong runs of the first row all files were right and only their MD5 had been calculated wrong. The two of the second row weren't looked at.
+- MD5 of one file in memory, 60 times with nothing else running: 0 wrong.
+- The power virus had passed at the same clock (§20.4: 10 minutes, 0 mismatches).
+- Limits: one program, and no temperatures were logged.
+
+`tools/g5-repeat.sh` does this kind of test with programs that every Mac with Xcode has: gcc, gzip and bzip2. So far it has run at stock only, with 0 errors.
+
+**Open:** the same test at every speed, 1.9 and 2.0 GHz included.
 
 ## Sources
 

@@ -18,12 +18,17 @@ then Mac OS X boots at the new speed. Nothing is flashed.
 My test machine is a PowerMac7,2 with two 1.8 GHz PowerPC 970 (130 nm),
 Boot ROM 5.1.5f0 and Mac OS X 10.4.11.
 
-| CPU | Bus | Open Firmware | Mac OS X | Stress tests (0 errors) |
+| CPU | Bus | Open Firmware | Mac OS X | Stress tests (0 errors unless noted) |
 | --- | --- | --- | --- | --- |
 | 1.8 GHz | 900 MHz | stock | stock | |
 | 1.9 GHz | 950 MHz | stable | boots | 10 min MD5, CPU max 62 °C |
 | **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, 15 min RAM/bus, power virus |
-| **2.05 GHz** | **1.02 GHz** | stable | boots | 10 min power virus, CPU A 87 W, max 53 °C (fans at 1,500 rpm) |
+| **2.05 GHz** | **1.02 GHz** | stable | boots | 10 min power virus, CPU A 87 W, max 53 °C (fans at 1,500 rpm). Preliminary: 7 of 22 runs of a real program wrong, at stock 0 of 20 ([details](FINDINGS.md#24-preliminary-result-a-real-program-at-205-ghz-2026-12-31)) |
+
+> [!NOTE]
+> **Preliminary.** Every speed will be tested again, one by one, with real programs
+> ([`tools/g5-repeat.sh`](tools/g5-repeat.sh)). Until then this table and the steps below
+> stay as they are.
 
 **2.06 GHz is the ceiling.** Asking the clock chip for anything from 2.09 to
 2.3 GHz, step by step or in one jump, always lands on the same 2.06 GHz, most
@@ -57,6 +62,7 @@ python3 tools/ofw_console.py session --via
 
 In the session: `%probe` once, then `%run tools/scripts/70-boot-2.05.of` (2.05 GHz),
 or `50`, `51` to `55` and `60-boot-2.0.of` for 2.0 GHz in steps.
+All speeds are preliminary, see [Results](#results).
 
 To start at 2.05 GHz on every boot, install the `nvramrc` from Mac OS X with
 [`tools/nvramrc/install.sh`](tools/nvramrc/) (`uninstall.sh` or Cmd-Option-P-R undoes it). Every write asks for `yes`. The scripts check the stock values first and stop

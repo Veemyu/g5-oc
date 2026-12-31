@@ -91,5 +91,5 @@ Each one is self-checking and writes `/tmp/oc-<name>-<n>.count` and `.log`; the 
 
 ## nvramrc (2.05 GHz on every boot)
 
-`nvramrc/g5-oc-2.05.nvramrc` defines `oc-2.05`, which `boot-command` runs before `mac-boot`; every write is guarded by the stock value. `nvramrc/install.sh` and `uninstall.sh` run on the G5 (Terminal; `sudo` asks for the password). `scripts/95-test-nvramrc.of` types the same definitions in Open Firmware to test them first. Details: [`../FINDINGS.md`](../FINDINGS.md) §23.
+`nvramrc/g5-oc-2.05.nvramrc` defines `oc-2.05`, which `boot-command` runs before `mac-boot`; every write is guarded by the stock value. `nvramrc/install.sh` and `uninstall.sh` run on the G5 (Terminal; `sudo` asks for the password). `scripts/95-test-nvramrc.of` types the same definitions in Open Firmware to test them first. Details: [`../FINDINGS.md`](../FINDINGS.md) §23. The speed is preliminary: §24.
 
