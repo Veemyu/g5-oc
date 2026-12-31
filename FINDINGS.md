@@ -860,12 +860,28 @@ The user ran `install.sh 2.05` and restarted: `sysctl` 2 048 000 000 / 1 024 000
 | 2 048 000 000 | 277 | **4** | 52.7 °C, 75.8 W | 50.2 °C, 65.4 W |
 
 - The four wrong results, at 21, 57, 83 and 247 s: twice the 11 MB file at byte 7 392 039 (line 266 310), twice the 15 MB file at byte 10 010 874 (line 361 977). Nothing in the last six minutes.
-- **Always the same place.** In both files the right byte there is `0x70` (`p`), the first letter of a struct name in a cast (`sa0 = ((struct s_p…`), in the same piece of code, which is in both inputs. The `0x71` instead of `0x70` of §24 was at exactly this byte of the 11 MB file (*verified* afterwards by its position). What the byte had become in this run isn't known: `g5-repeat.sh` overwrote the wrong outputs then. It keeps them now, so the next one will show whether it is the same bit.
-- So it doesn't look like random noise in memory: 5 of the 6 wrong bytes found so far (§24 and here) came from this one spot. But it isn't the only one that goes wrong at 2.05 GHz: the sixth, `0x75` instead of `0x74` in §24, was in another file, and at least four MD5 sums were wrong there as well. Both flips that are known set the lowest bit of a byte. The other 11 MB / 15 MB of every run were right.
-- Not the heat, as far as one run shows: the errors came in the first four minutes, while the CPUs were warming up (44 → 53 °C), and none came later at the highest temperatures.
+- **Always the same place.** In both files the right byte there is `0x70` (`p`), the first letter of the same struct name in a cast (`sa0 = ((struct s_p…`), but in two different functions: one spot in each file. The `0x71` instead of `0x70` of §24 was at exactly this byte of the 11 MB file (*verified* afterwards by its position). What the byte had become in this run isn't known: `g5-repeat.sh` overwrote the wrong outputs then. It keeps them now, so the next one will show whether it is the same bit.
+- So it doesn't look like random noise in memory: 5 of the 6 wrong bytes found so far (§24 and here) came from these two spots. But they aren't the only ones that go wrong at 2.05 GHz: the sixth, `0x75` instead of `0x74` in §24, was in another file, and at least four MD5 sums were wrong there as well. Both flips that are known set the lowest bit of a byte. Whether anything after the first wrong byte was wrong as well in these four outputs isn't known: only the first difference was looked for.
+- Heat isn't ruled out. CPU A was warmest at the beginning (44.0 °C at the start, 52.7 °C after 30 s) and then cooled down to 48.8 °C. The errors came in the first four minutes, two of them at about 52 °C, and none in the cooler last six.
 - 4 of 277 (1.4 %) is less than §24's 7 of 22; those runs did more (unpacking, MD5 of the files), and some of their errors were in the MD5 itself.
-- 2.0 GHz: 0 of 283 translations so far. At 2.05 GHz's rate, about 4 would have been expected; 0 happens by chance with about 2 % probability (Poisson). That makes 2.0 GHz clearly better, not proven free of errors.
+- 2.0 GHz: 0 of 283 translations so far. At 2.05 GHz's rate, about 4 would have been expected; 0 happens by chance with about 2 % probability (Poisson). That makes 2.0 GHz clearly better, not proven free of errors. With the second run it is less clear: §24.4.
 - **Next:** back to 2.0 GHz and the longer run (`check translate 3600`).
+
+### 24.4 Result: the same run again at 2.05 GHz with the wrong output kept, 1 wrong (*verified*, 2026-12-31 15:42–15:52)
+
+`g5-repeat.sh check translate 600` as in §24.3, with the version that keeps wrong outputs:
+
+| `hw.cpufrequency` 2 048 000 000 | Results | Wrong | CPU A | CPU B |
+|---|---|---|---|---|
+| §24.3 | 277 | **4** | 48.8–52.7 °C after 30 s | 47.2–50.2 °C |
+| this run | 277 | **1** | 42.6–47.9 °C after 30 s | 41.2–47.0 °C |
+
+- The wrong one, at 487 s: the 15 MB file, again at byte 10 010 874. The byte is `0x71` instead of `0x70`, so `s_q…` instead of `s_p…`. Compared with the right file on another machine, **it is the only wrong byte of 14 593 202, and one bit of it**.
+- So the second spot shows the same flip that §24 had at the first one. All three flips that are known set the lowest bit: `0x70` → `0x71` twice, `0x74` → `0x75` once.
+- All three wrong letters belong to names, which the translator writes letter by letter, each with a `vsnprintf` of its own. About a third of these files is written like that, so three out of three is a hint (about 3 % by chance), not more.
+- Its buffers begin at the same addresses in every run (printed by a copy of it on the G5). The two spots are 47 and 95 bytes behind the beginning of a 4 KB page, but the third, of §24, is 3 372 behind. So the beginning of a page doesn't explain all of them.
+- Heat: 1 error in this cooler run and 4 in the warmer one. That fits heat having a part in it, but five errors are too few to tell.
+- Both runs together: 5 of 554 (0.9 %). At that rate 2.6 errors would have been expected in the 283 translations at 2.0 GHz, and none happens by chance with about 8 %. So these runs alone don't show that 2.0 GHz is better. An hour there makes about 1 560: at the rates of these two runs 6 to 22 errors would be expected.
 
 ## Sources
 
