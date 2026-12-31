@@ -22,7 +22,7 @@ Boot ROM 5.1.5f0 and Mac OS X 10.4.11.
 | --- | --- | --- | --- | --- |
 | 1.8 GHz | 900 MHz | stock | stock | |
 | 1.9 GHz | 950 MHz | stable | boots | 10 min MD5, CPU max 62 °C |
-| **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, 15 min RAM/bus, power virus; the real program of §24: 0 of 307 runs wrong in 20 min ([details](FINDINGS.md#242-result-the-real-program-at-20-ghz-0-wrong-verified-2026-12-31-13541419)) |
+| **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, 15 min RAM/bus, power virus; the real program of §24: 0 of 307 runs wrong in 20 min ([details](FINDINGS.md#242-result-the-real-program-at-20-ghz-0-wrong-verified-2026-12-31-13541419)), then 0 of 1,608 in an hour ([details](FINDINGS.md#245-result-an-hour-at-20-ghz-0-of-1-608-wrong-verified-2026-12-31-16081708)) |
 | **2.05 GHz** | **1.02 GHz** | stable | boots | 10 min power virus, CPU A 87 W, max 53 °C (fans at 1,500 rpm). Preliminary: 7 of 22 runs of a real program wrong, at stock 0 of 20 ([details](FINDINGS.md#24-preliminary-result-a-real-program-at-205-ghz-2026-12-31)). Retests: 5 of 554 wrong, always at the same byte of each file; at 2.0 GHz 0 of 260 ([details](FINDINGS.md#243-result-the-same-test-at-205-ghz-4-wrong-always-the-same-byte-verified-2026-12-31-15221532)) |
 
 > [!NOTE]

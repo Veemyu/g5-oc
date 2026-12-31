@@ -884,6 +884,22 @@ The user ran `install.sh 2.05` and restarted: `sysctl` 2 048 000 000 / 1 024 000
 - Heat: 1 error in this cooler run and 4 in the warmer one. That fits heat having a part in it, but five errors are too few to tell.
 - Both runs together: 5 of 554 (0.9 %). At that rate 2.6 errors would have been expected in the 283 translations at 2.0 GHz, and none happens by chance with about 8 %. So these runs alone don't show that 2.0 GHz is better. An hour there makes about 1 560: at the rates of these two runs 6 to 22 errors would be expected.
 
+### 24.5 Result: an hour at 2.0 GHz, 0 of 1 608 wrong (*verified*, 2026-12-31 16:08–17:08)
+
+The user ran `install.sh 2.0` and restarted: `sysctl` 2 000 000 000 / 1 000 000 000, G5 Sensors timed 2.01 GHz in all 120 readings. Then `g5-repeat.sh check translate 3600`:
+
+| `hw.cpufrequency` | Translations | Wrong | CPU A | CPU B max |
+|---|---|---|---|---|
+| 2 000 000 000, this run | 1 608 (804 per jar) | **0** | 45.4–48.6 °C after 2 min, 74.2 W | 47.2 °C, 64.1 W |
+| 2 000 000 000, with §24.2 | 1 891 | **0** | | |
+| 2 048 000 000 (§24.3, §24.4) | 554 | **5** | up to 52.7 °C | up to 50.2 °C |
+
+- At the rate of 2.05 GHz, 14 or 15 wrong ones would have been expected in this hour. If both speeds were equally good, all five errors would have come in the 554 at 2.05 GHz by chance with about 0.06 %. So for this program 2.0 GHz is better than 2.05 GHz.
+- Not proven free of errors: up to about 1 wrong in 630 translations would still fit 0 of 1 891 (95 %).
+- **Temperature:** four of the five errors at 2.05 GHz came in a run of up to 52.7 °C, and this one stayed below 49 °C. Against the cooler run at 2.05 GHz alone (1 of 277, up to 47.9 °C) the difference could be chance (13 %). At 2.0 GHz and above 50 °C there are only the 23 translations of §24.2.
+- U3 heatsink at most 52.0 °C, CPU A intake fan 1 325–1 502 rpm.
+- The same test goes on without an end since 17:08, until it is stopped.
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
