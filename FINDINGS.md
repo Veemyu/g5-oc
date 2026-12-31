@@ -836,6 +836,20 @@ A code generator that always writes the same files for the same input (it unpack
 - `install.sh` now takes the speed: `sh install.sh 2.0` or `sh install.sh 2.05`.
 - This script itself wasn't typed in Open Firmware first (unlike §23.1). It only changes the values, and 2.0 GHz booted from those values before (§18). If it doesn't boot: Cmd-Option-P-R.
 
+### 24.2 Result: the real program at 2.0 GHz, 0 wrong (*verified*, 2026-12-31 13:54–14:19)
+
+The user ran `install.sh 2.0` and restarted: `sysctl` 2 000 000 000 / 1 000 000 000, `boot-command` `oc-2.0 mac-boot`; G5 Sensors timed 2.01 GHz under load. Both tests below use `g5-repeat.sh` with the same program as in §24, on the G5, with the right results taken at stock; one job per CPU. Logs: `~/oc-logs/` on the G5, G5 Sensors every 30 s; fans at the 1 500 rpm minimum.
+
+| Test (`g5-repeat.sh check …`) | Time | Results | Wrong | CPU A max | CPU B max |
+|---|---|---|---|---|---|
+| `work 600`: both translations (330,000 and 450,000 lines of C) and a floating-point program of the same project, two versions | 10 min | 47 (23 translations, 24 floating point) | **0** | 52.5 °C, 73.8 W | 48.9 °C, 63.6 W |
+| `translate 600`: only the translations, the step that went wrong at 2.05 GHz (§24) | 10 min | 260 (130 per jar) | **0** | 47.9 °C, 74.0 W | 46.6 °C, 63.9 W |
+
+- 283 translations at 2.0 GHz, all byte for byte right. At 2.05 GHz, 7 of 22 runs had been wrong (§24, without temperatures).
+- U3 heatsink at most 52.8 °C.
+- Monitoring note: Tiger's `ps -p PID` returns 0 even when the process is gone, so a loop "while the test runs" has to look for the PID in its output.
+- **Next:** the same `translate 600` at 2.05 GHz, as a sanity check of §24 (with temperatures this time).
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
