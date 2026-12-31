@@ -85,6 +85,7 @@ Each one is self-checking and writes `/tmp/oc-<name>-<n>.count` and `.log`; the 
 | `g5-vburn.c` / `.sh` | vecLib DGEMM (FPU) and SGEMM (AltiVec) |
 | `g5-pburn.c` / `.sh` + `g5-pburn-loop.h` | Power virus v3: both FPUs, AltiVec float and permute, integer, L1 loads and stores |
 | `g5-mburn.c` / `.sh` | RAM, processor bus and L2: patterns, moving inversion, random lines |
+| `g5-repeat.sh` | Real programs (gcc, gzip, bzip2 or your own) over and over on every CPU, their output compared with that at the stock clock |
 
 `gen_vtest.py` generates the instruction-mix loops as fixed-register assembly: `g5-vtest.c` (the benchmark used to pick v3's mix; `g5-vtest NAME SECONDS ID`) and, with `--burn PATTERN`, `g5-pburn-loop.h`.
 
