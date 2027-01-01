@@ -6,20 +6,33 @@ then Mac OS X boots at the new speed. Nothing is flashed.
 
 <table align="center">
   <tr>
+    <th>Stock: dual 1.8 GHz</th>
+    <th>Overclocked: dual 2 GHz</th>
+  </tr>
+  <tr>
     <td align="center">
       <img src="docs/images/about-this-mac-1.8ghz.png" width="367"
            alt="About This Mac at stock speed: Mac OS X 10.4.11, Processor Dual 1.8 GHz PowerPC G5, Memory 1.5 GB DDR SDRAM">
-      <br><sub><b>Stock:</b> dual 1.8 GHz</sub>
     </td>
     <td align="center">
       <img src="docs/images/about-this-mac-2.0ghz.png" width="367"
            alt="About This Mac after the overclock: Mac OS X 10.4.11, Processor Dual 2 GHz PowerPC G5, Memory 1.5 GB DDR SDRAM">
-      <br><sub><b>Overclocked:</b> dual 2 GHz</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/images/system-profiler-1.8ghz.png" width="251"
+           alt="System Profiler at stock speed: PowerMac7,2, CPU Speed 1.8 GHz, Bus Speed 900 MHz, Boot ROM 5.1.5f0">
+    </td>
+    <td align="center">
+      <img src="docs/images/system-profiler-2.0ghz.png" width="251"
+           alt="System Profiler after the overclock: PowerMac7,2, CPU Speed 2 GHz, Bus Speed 1 GHz, Boot ROM 5.1.5f0">
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>The test machine, the same Mac and the same window; only the processor line changed.</sub></p>
+<p align="center"><sub>The test machine, the same Mac and the same windows. System Profiler also shows
+the processor bus: 900 MHz → 1 GHz (serial number cut off).</sub></p>
 
 > [!WARNING]
 > This runs the CPUs and the bus above their rating, and the clock chip's VCO
