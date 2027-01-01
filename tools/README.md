@@ -93,3 +93,7 @@ Each one is self-checking and writes `/tmp/oc-<name>-<n>.count` and `.log`; the 
 
 `nvramrc/g5-oc-2.0.nvramrc` and `g5-oc-2.05.nvramrc` define `oc-2.0` and `oc-2.05`, which `boot-command` runs before `mac-boot`; every write is guarded by the stock value. `nvramrc/install.sh 2.0|2.05` and `uninstall.sh` run on the G5 (Terminal; `sudo` asks for the password). `scripts/95-test-nvramrc.of` types the 2.05 GHz definitions in Open Firmware to test them first. Details: [`../FINDINGS.md`](../FINDINGS.md) §23, §24.1. 2.0 GHz is stable, 2.05 GHz gets results wrong: §24.7.
 
+
+## Charts
+
+`make_charts.py` draws the README charts into `../docs/images/` (a light and a dark SVG each, picked by GitHub's theme), with the numbers from `FINDINGS.md`: `python3 tools/make_charts.py` (needs matplotlib; `--preview DIR` also writes PNGs).

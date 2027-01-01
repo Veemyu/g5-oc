@@ -31,6 +31,11 @@ Boot ROM 5.1.5f0 and Mac OS X 10.4.11.
 > The long runs were done with the CPU fans held at 1,500 rpm (G5 Sensors), which kept
 > the CPUs below 50 °C; not yet at Apple's own, slower fan curve.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/errors-dark.svg">
+  <img alt="Chart: at 2.0 GHz 0 of 20,038 results were wrong, at 2.05 GHz 5 of 554. The error was one flipped bit: 0x70 became 0x71." src="docs/images/errors-light.svg">
+</picture>
+
 **2.06 GHz is the ceiling.** Asking the clock chip for anything from 2.09 to
 2.3 GHz, step by step or in one jump, always lands on the same 2.06 GHz, most
 likely because the chip's VCO tops out about 14 % above its spec. The chip's ÷2 divider would keep
@@ -38,7 +43,23 @@ the VCO in range, but it can't be used on this board: switching it while running
 freezes the Mac, and the Boot ROM never sets it
 ([details](FINDINGS.md#15-boot-rom-analysis-is-there-a-2-path-2026-12-30-read-only)).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ceiling-dark.svg">
+  <img alt="Chart: programmed against measured CPU clock. Up to 2.048 GHz the measured clock follows the programming exactly; every request from 2.09 to 2.30 GHz lands at 2.06 GHz." src="docs/images/ceiling-light.svg">
+</picture>
+
 ## How it works
+
+```mermaid
+flowchart LR
+    xtal["Crystal<br/>14.318 MHz"] --> pll["CY28508 PLL<br/>384.06 MHz × N / M"]
+    pll --> vco["VCO<br/>stock 676 MHz<br/>2.0 GHz: 752 MHz"]
+    vco -.- lim["spec ≤ 675 MHz<br/>tops out ≈ 772 MHz"]
+    vco --> div["÷ 3"]
+    div --> out["Chip output<br/>225 → 251 MHz"]
+    out --> cpu["CPU × 8<br/>1.8 → 2.0 GHz"]
+    cpu --> bus["Processor bus = CPU ÷ 2<br/>900 MHz → 1.0 GHz"]
+```
 
 - The CY28508 clock chip drives the CPUs: CPU = 8 × chip output, bus = CPU / 2.
 - Open Firmware keeps a table of the chip's N/M values for full speed and for
