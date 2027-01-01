@@ -4,12 +4,22 @@
 The CPU clock chip is reprogrammed in RAM through Apple's own slewing code,
 then Mac OS X boots at the new speed. Nothing is flashed.
 
-<p align="center">
-  <img src="docs/images/about-this-mac-2.0ghz.png" width="367"
-       alt="About This Mac on the overclocked G5: Mac OS X 10.4.11, Processor Dual 2 GHz PowerPC G5, Memory 1.5 GB DDR SDRAM">
-  <br>
-  <sub>About This Mac on the test machine, a dual 1.8 GHz Power Mac G5, after the overclock.</sub>
-</p>
+<table align="center">
+  <tr>
+    <td align="center">
+      <img src="docs/images/about-this-mac-1.8ghz.png" width="367"
+           alt="About This Mac at stock speed: Mac OS X 10.4.11, Processor Dual 1.8 GHz PowerPC G5, Memory 1.5 GB DDR SDRAM">
+      <br><sub><b>Stock:</b> dual 1.8 GHz</sub>
+    </td>
+    <td align="center">
+      <img src="docs/images/about-this-mac-2.0ghz.png" width="367"
+           alt="About This Mac after the overclock: Mac OS X 10.4.11, Processor Dual 2 GHz PowerPC G5, Memory 1.5 GB DDR SDRAM">
+      <br><sub><b>Overclocked:</b> dual 2 GHz</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>The test machine, the same Mac and the same window; only the processor line changed.</sub></p>
 
 > [!WARNING]
 > This runs the CPUs and the bus above their rating, and the clock chip's VCO
