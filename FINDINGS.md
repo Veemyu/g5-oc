@@ -898,7 +898,23 @@ The user ran `install.sh 2.0` and restarted: `sysctl` 2 000 000 000 / 1 000 000 
 - Not proven free of errors: up to about 1 wrong in 630 translations would still fit 0 of 1 891 (95 %).
 - **Temperature:** four of the five errors at 2.05 GHz came in a run of up to 52.7 °C, and this one stayed below 49 °C. Against the cooler run at 2.05 GHz alone (1 of 277, up to 47.9 °C) the difference could be chance (13 %). At 2.0 GHz and above 50 °C there are only the 23 translations of §24.2.
 - U3 heatsink at most 52.0 °C, CPU A intake fan 1 325–1 502 rpm.
-- The same test goes on without an end since 17:08, until it is stopped.
+- The same test went on from 17:08 without an end, until it was stopped: §24.6.
+
+### 24.6 Result: 11 hours at 2.0 GHz, 0 of 18 147 wrong (*verified*, 2026-12-31 to 2027-01-01)
+
+The same test straight after §24.5, without a restart, as `g5-repeat.sh check translate 2592000`. It ran from 17:08:12 to 04:28:53 and was then stopped by hand; the last result came after 40 838 s (11 h 20 min 38 s):
+
+| `hw.cpufrequency` | Translations | Wrong | CPU A | CPU B |
+|---|---|---|---|---|
+| 2 000 000 000, this run | 18 147 (9 074 and 9 073 per jar) | **0** | 46.7–50.0 °C after 2 min, 74.3 W | 45.3–48.3 °C after 2 min, 64.4 W |
+| 2 000 000 000, with §24.2 and §24.5 | 20 038 | **0** | | |
+| 2 048 000 000 (§24.3, §24.4) | 554 | **5** | up to 52.7 °C | up to 50.2 °C |
+
+- At the rate of 2.05 GHz, about 164 wrong ones would have been expected in this run.
+- Not proven free of errors: up to about 1 wrong in 6 700 translations would still fit 0 of 20 038 (95 %).
+- **Temperature:** against the cooler run at 2.05 GHz alone (1 of 277, up to 47.9 °C) the difference would now be chance with about 1.4 % (13 % in §24.5), and this run was the warmer one of the two. So heat alone hardly explains it. Above 50 °C there are still only the 23 translations of §24.2 at 2.0 GHz.
+- U3 heatsink at most 52.9 °C, CPU fans 1 283–1 505 rpm.
+- **One odd reading:** G5 Sensors timed 2.01 GHz in 1 351 of 1 352 readings and 1.23 GHz in one, at 20:02:58. Power, voltages and translations per minute were the same before and after it. The program times about half a millisecond of work, and an interruption makes that look slower; most likely that was it, not proven.
 
 ## Sources
 
