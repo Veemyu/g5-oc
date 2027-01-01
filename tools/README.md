@@ -91,5 +91,5 @@ Each one is self-checking and writes `/tmp/oc-<name>-<n>.count` and `.log`; the 
 
 ## nvramrc (2.0 or 2.05 GHz on every boot)
 
-`nvramrc/g5-oc-2.0.nvramrc` and `g5-oc-2.05.nvramrc` define `oc-2.0` and `oc-2.05`, which `boot-command` runs before `mac-boot`; every write is guarded by the stock value. `nvramrc/install.sh 2.0|2.05` and `uninstall.sh` run on the G5 (Terminal; `sudo` asks for the password). `scripts/95-test-nvramrc.of` types the 2.05 GHz definitions in Open Firmware to test them first. Details: [`../FINDINGS.md`](../FINDINGS.md) §23, §24.1. The speeds are preliminary: §24.
+`nvramrc/g5-oc-2.0.nvramrc` and `g5-oc-2.05.nvramrc` define `oc-2.0` and `oc-2.05`, which `boot-command` runs before `mac-boot`; every write is guarded by the stock value. `nvramrc/install.sh 2.0|2.05` and `uninstall.sh` run on the G5 (Terminal; `sudo` asks for the password). `scripts/95-test-nvramrc.of` types the 2.05 GHz definitions in Open Firmware to test them first. Details: [`../FINDINGS.md`](../FINDINGS.md) §23, §24.1. 2.0 GHz is stable, 2.05 GHz gets results wrong: §24.7.
 

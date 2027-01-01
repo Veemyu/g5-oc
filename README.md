@@ -22,13 +22,14 @@ Boot ROM 5.1.5f0 and Mac OS X 10.4.11.
 | --- | --- | --- | --- | --- |
 | 1.8 GHz | 900 MHz | stock | stock | |
 | 1.9 GHz | 950 MHz | stable | boots | 10 min MD5, CPU max 62 °C |
-| **2.0 GHz** | **1.0 GHz** | stable | boots | 10 min MD5, 15 min FPU/AltiVec, 15 min RAM/bus, power virus; the real program of §24: 0 of 307 runs wrong in 20 min ([details](FINDINGS.md#242-result-the-real-program-at-20-ghz-0-wrong-verified-2026-12-31-13541419)), then 0 of 1,608 in an hour ([details](FINDINGS.md#245-result-an-hour-at-20-ghz-0-of-1-608-wrong-verified-2026-12-31-16081708)) and 0 of 18,147 in 11 hours ([details](FINDINGS.md#246-result-11-hours-at-20-ghz-0-of-18-147-wrong-verified-2026-12-31-to-2027-01-01)) |
-| **2.05 GHz** | **1.02 GHz** | stable | boots | 10 min power virus, CPU A 87 W, max 53 °C (fans at 1,500 rpm). Preliminary: 7 of 22 runs of a real program wrong, at stock 0 of 20 ([details](FINDINGS.md#24-preliminary-result-a-real-program-at-205-ghz-2026-12-31)). Retests: 5 of 554 wrong, always at the same byte of each file; at 2.0 GHz 0 of 260 ([details](FINDINGS.md#243-result-the-same-test-at-205-ghz-4-wrong-always-the-same-byte-verified-2026-12-31-15221532)) |
+| **2.0 GHz** | **1.0 GHz** | stable | **stable** | 10 min MD5, 15 min FPU/AltiVec, 15 min RAM/bus, power virus; a real program with its output checked byte for byte: 0 of 20,038 results wrong in about 12 hours ([details](FINDINGS.md#247-conclusion-20-ghz-is-stable-205-ghz-is-not-2027-01-01)) |
+| 2.05 GHz | 1.02 GHz | stable | boots, **wrong results** | 10 min power virus passed, CPU A 87 W, max 53 °C; but the same real program: 5 of 554 results wrong, a flipped bit each ([details](FINDINGS.md#247-conclusion-20-ghz-is-stable-205-ghz-is-not-2027-01-01)) |
 
 > [!NOTE]
-> **Preliminary.** Every speed will be tested again, one by one, with real programs
-> ([`tools/g5-repeat.sh`](tools/g5-repeat.sh)). Until then this table and the steps below
-> stay as they are.
+> **Use 2.0 GHz.** 2.05 GHz passes the stress tests, but a real program
+> ([`tools/g5-repeat.sh`](tools/g5-repeat.sh)) gets about 1 in 100 results wrong there.
+> The long runs were done with the CPU fans held at 1,500 rpm (G5 Sensors), which kept
+> the CPUs below 50 °C; not yet at Apple's own, slower fan curve.
 
 **2.06 GHz is the ceiling.** Asking the clock chip for anything from 2.09 to
 2.3 GHz, step by step or in one jump, always lands on the same 2.06 GHz, most
@@ -60,12 +61,12 @@ python3 tools/ofw_console.py hold --host 192.168.1.50
 python3 tools/ofw_console.py session --via
 ```
 
-In the session: `%probe` once, then `%run tools/scripts/70-boot-2.05.of` (2.05 GHz),
-or `50`, `51` to `55` and `60-boot-2.0.of` for 2.0 GHz in steps.
-All speeds are preliminary, see [Results](#results).
+In the session: `%probe` once, then `%run` `tools/scripts/50-ladder-1-setup.of`, `51` to `55`
+and `60-boot-2.0.of` for 2.0 GHz in steps. (`70-boot-2.05.of` goes to 2.05 GHz, which
+gets results wrong, see [Results](#results).)
 
-To start at 2.0 or 2.05 GHz on every boot, install the `nvramrc` from Mac OS X with
-[`tools/nvramrc/install.sh`](tools/nvramrc/) (`sh install.sh 2.0` or `sh install.sh 2.05`; `uninstall.sh` or Cmd-Option-P-R undoes it). In Open Firmware every write asks for `yes`. The scripts check the stock values first and stop
+To start at 2.0 GHz on every boot, install the `nvramrc` from Mac OS X with
+[`tools/nvramrc/install.sh`](tools/nvramrc/): `sh install.sh 2.0` (`2.05` exists, but see above; `uninstall.sh` or Cmd-Option-P-R undoes it). In Open Firmware every write asks for `yes`. The scripts check the stock values first and stop
 if anything differs; the addresses are for Boot ROM 5.1.5f0.
 
 ## Documentation

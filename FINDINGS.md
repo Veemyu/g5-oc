@@ -18,6 +18,7 @@ Raw evidence: `tools/logs/ofw-<time>.log` (every byte) and `ofw-<time>.screen.tx
 | Lowest safe speed while running | Between 0.908 GHz (froze) and 1.198 GHz (stable) |
 | Realistic overclock path | ÷3 with Apple's `slew-high` and a custom table entry. 1.9 GHz (VCO 712 MHz): stable in Open Firmware, Mac OS X and a 10-minute dual-CPU load test (§9, §14). **Ladder: exact up to 2.048 GHz in Open Firmware, saturates at ~2.06 GHz (§17). Mac OS X boots at 2.006 GHz and passed the same 10-minute dual-CPU load test** with 0 errors, CPU A max 63.3 °C (§18; all *verified*) |
 | How could ÷2 be reached? | Only by code that runs before the system is in operation, and **the Boot ROM has none**: no code in 5.1.4 or 5.1.5f2 ever clears the divider bit (§15). ÷2 would need new start-up code in a flashed ROM. No pin can strap it, and only a CPU can reach the chip (§7.1) |
+| Which speed is stable? | **2.0 GHz** (2.006 GHz): all stress tests and about 12 hours of a real program, 0 of 20 038 results wrong. **2.05 GHz is not:** it passes the stress tests, but 5 of 554 results of the same program had a flipped bit (§24.7, fans held at 1 500 rpm) |
 | Recovery from a freeze | Hold the power button ~10 s. A full off/on restores the chip's defaults (*verified*, §5.4) |
 
 ---
@@ -915,6 +916,23 @@ The same test straight after §24.5, without a restart, as `g5-repeat.sh check t
 - **Temperature:** against the cooler run at 2.05 GHz alone (1 of 277, up to 47.9 °C) the difference would now be chance with about 1.4 % (13 % in §24.5), and this run was the warmer one of the two. So heat alone hardly explains it. Above 50 °C there are still only the 23 translations of §24.2 at 2.0 GHz.
 - U3 heatsink at most 52.9 °C, CPU fans 1 283–1 505 rpm.
 - **One odd reading:** G5 Sensors timed 2.01 GHz in 1 351 of 1 352 readings and 1.23 GHz in one, at 20:02:58. Power, voltages and translations per minute were the same before and after it. The program times about half a millisecond of work, and an interruption makes that look slower; most likely that was it, not proven.
+
+### 24.7 Conclusion: 2.0 GHz is stable, 2.05 GHz is not (2027-01-01)
+
+**2.0 GHz (2.006 GHz, bus 1.003 GHz) is the setting to use on this machine.** Everything below is *verified* on it:
+
+| | 2.0 GHz | 2.05 GHz |
+|---|---|---|
+| Synthetic tests: MD5 load, FPU/AltiVec, power virus, RAM/bus (§18–§20) | 0 errors | 0 errors (power virus, §20.4) |
+| The real program, translations checked byte for byte (§24–§24.6) | **0 of 20 038** in about 12 hours | **5 of 554** in 20 minutes, plus 7 of 22 runs in §24 |
+| The real program, floating-point part (§24.2) | 0 of 24 | not run |
+
+- The synthetic loops didn't find what the translator found: at 2.05 GHz single bits flip now and then (`0x70` → `0x71`, `0x74` → `0x75`), while the loops pass. A speed counts as stable here only after a long run of real programs.
+- How sure: 0 of 20 038 still fits up to about 1 wrong in 6 700 (95 %). At the rate of 2.05 GHz about 180 would have been expected.
+- **Conditions:** the CPU fans were held at 1 500 rpm by G5 Sensors (at the default curve they run slower), the CPUs stayed below 50.0 °C, the U3 below 53 °C. With Apple's fan curve the CPUs get warmer (its target is 63 °C, §14.3); 2.0 GHz ran the 10-minute MD5 load test up to 63.3 °C (§18), but not yet the long real-program test at that temperature. So: keep the fan minimum raised, or test that too.
+- 1.9 GHz wasn't run with the real program; it is below 2.0 GHz, which passed (*inference*: at least as stable).
+- One machine, one pair of 1.8 GHz CPUs. Others may need a lower speed.
+- The G5 stays at 2.0 GHz (`install.sh 2.0`, `boot-command` `oc-2.0 mac-boot`).
 
 ## Sources
 
