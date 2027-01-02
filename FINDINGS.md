@@ -1008,6 +1008,16 @@ Two independent AI audits (GPT-6.3 Astra and Gemini 4 Neon), read-only against t
 - **Corrected here:** the recovery copy mirrors the start-up code, not the boot block; the K2 writes; the bit-timing source; the CY28508/CY28512 details; the Pulsar citation (PowerMac7,3, timebase sync; no evidence for 2.0 GHz boards); "froze twice" (one of the two freezes in §7 was the divider); the reset idea (no hardware reset); sleep (main supply off); the marker (`57` would have put set 1 above the VCO spec); the test design; and the new open question about registers 0 and 8.
 - Rechecked afterwards: the datasheet's power-up values, `deq@6a`, the wake check at `fff00c0c`, the Developer Note quotes.
 
+### 25.8 Reported: how the Boot ROM is flashed (joevt, MacRumors, 2027-01-01)
+
+In a reply to the MacRumors post, joevt (who has worked on Mac ROMs for 20+ years) wrote (*reported*):
+- Flash only the main ROM image. The recovery ROM image stays as it is: it runs when the button is pressed for a ROM flash, so the main image can always be reflashed.
+- The start part `fff00000`–`fff03f00` and the config block `fff03f00`–`fff04000` exist only once. If a patch there causes a problem, it takes an external flasher.
+- `HwInit` is in both the recovery and the main image, so patching the main image's `HwInit` leaves the recovery image's alone. There is a separate NVRAM image for each.
+- Tools: his OpenBIOSStuff repository (a detokenizer and `DumpMacRom.sh`); `openbios/fcode-utils` recently added `dump-mac-rom`. He asked for a 5.1.5f0 dump; he has 5.1.5f2.
+
+For §25.5 this means a ROM route to ÷2 would patch the main image's start-up code only, with the recovery image as the way back.
+
 ## 26. The DDR memory controller: set by software, at start-up (2027-01-02, read-only)
 
 The question: can the U3's DDR memory controller be controlled by software (memory clock, timings)? Sources: the start-up code of 5.1.5f2 (disassembled, as in §25), the Developer Note, Apple's `U3.cpp`/`U3.h`, Linux `uninorth.h`. Register names are ours; neither Apple's published sources nor Linux name these registers.
@@ -1035,6 +1045,30 @@ The question: can the U3's DDR memory controller be controlled by software (memo
 ### 26.3 Read-only check (with the next Open Firmware session)
 
 `f8000f60 l@ .`, `f8000f00 l@ .`, `f8002050 l@ .`, `f80020f0 l@ .`: the memory clock and timings as set on this machine, with the stock 1.5 GB. Reads only.
+
+## 27. More than 8 GB on DDR1? (2027-01-02, read-only)
+
+The question: DDR2 G5s have been run with far more memory than Apple's maximum; is that possible on this DDR1 PowerMac7,2?
+
+### 27.1 What was done on DDR2 (*reported*, MacRumors thread, Nov 2022)
+
+On a Power Mac G5 Quad (Late 2005, DDR2, 16 GB official), pc297 and sasho648 used 4 GB modules (2 GB official). The start-up code detected them, but Open Firmware's `/memory` description (`reg`, later `bank-sizes`, with 32-bit sizes) had to be rewritten by hand in Open Firmware, e.g. `" <hex>" encode-bytes " reg" property`; each 4 GB module was entered as `f0000000`. Result: 18 GB, then **26.5 GB**, running Linux and an R job of 16–20 GB. 8 GB modules (registered or parity) never worked: the G5 beeps at start-up.
+
+### 27.2 This DDR1 board
+
+- **Apple:** 8 GB maximum (8 × 1 GB). The Developer Note says the controller supports 64–512 Mbit chips, at most 16 chips per module, and "A[0–12] … make up a 13-bit multiplexed address bus". It contradicts itself: its Table 4-2 gives 512 Mbit chips a 14-bit row address, and it calls the largest module "2 GB using 512 Mbit devices", which would take 32 chips.
+- **The start-up code** (*verified*, 5.1.5f2 `fff84788`, table at `fff847fc`) looks up SPD bytes 3, 4 and 17 (rows, columns, banks) in this table:
+
+| Rows × columns, 4 banks | Rank size | Chips |
+|---|---|---|
+| 12×9, 12×10, 13×8, 13×9 | 64–128 MB | 128/256 Mbit |
+| 13×10 | 256 MB | 256 Mbit ×8 |
+| 13×11, 14×10 | 512 MB | 512 Mbit (the official 1 GB modules) |
+| **14×11** | **1 GB** | **1 Gbit ×8** |
+
+- So the start-up code **would accept a 2 GB module**: two ranks of eight 1 Gbit ×8 chips (16 chips, 14 rows, 11 columns). That allows **16 GB** in 8 slots at most (*inference*); nothing bigger is in the table, so 32 GB isn't possible on this board.
+- **Unknown:** whether address line A13 reaches the slots (the Developer Note's "13-bit" sentence says no, its 14-row entries say yes); whether the U3's rank decoding and the rest of the start-up code handle 1 GB ranks and more than 8 GB; whether Open Firmware's `/memory` needs the same hand edit as on DDR2. No report of 2 GB DDR1 modules in a PowerMac7,2 or 7,3 was found.
+- **A test would need:** one matched pair of PC3200 unbuffered non-ECC modules, 2 GB each, dual rank, 16 chips of 1 Gbit (128M × 8), SPD 14 rows / 11 columns / 4 banks. Modules with 32 chips (512 Mbit ×4 or stacked) exceed the 16-chip limit. If the G5 beeps at start-up, it refused them (*inference*: no harm). `dev /memory .properties` in Open Firmware shows what it detected.
 
 ## Sources
 
