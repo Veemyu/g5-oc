@@ -17,7 +17,7 @@ Raw evidence: `tools/logs/ofw-<time>.log` (every byte) and `ofw-<time>.screen.tx
 | Can ÷2 be switched while running? | **No.** The G5 froze immediately when the divider switched at 1.198 → 1.797 GHz (§7). The datasheet says to change it only "before system operation" |
 | Lowest safe speed while running | Between 0.908 GHz (froze) and 1.198 GHz (stable) |
 | Realistic overclock path | ÷3 with Apple's `slew-high` and a custom table entry. 1.9 GHz (VCO 712 MHz): stable in Open Firmware, Mac OS X and a 10-minute dual-CPU load test (§9, §14). **Ladder: exact up to 2.048 GHz in Open Firmware, saturates at ~2.06 GHz (§17). Mac OS X boots at 2.006 GHz and passed the same 10-minute dual-CPU load test** with 0 errors, CPU A max 63.3 °C (§18; all *verified*) |
-| How could ÷2 be reached? | Only by code that runs before the system is in operation, and **the Boot ROM has none**: no code in 5.1.4 or 5.1.5f2 ever clears the divider bit (§15). ÷2 would need new start-up code in a flashed ROM. No pin can strap it, and only a CPU can reach the chip (§7.1) |
+| How could ÷2 be reached? | Only while no CPU is running, and **the Boot ROM never does it**: its start-up code has an I²C driver but only reads with it, and no Forth code or sleep/wake function clears the divider bit (§15, §25). No pin can strap it, and only a CPU can reach the chip (§7.1). A real dual 2.0 GHz must differ in hardware (*inference*). Whether a warm reset or sleep keeps the chip's registers is untested (§25.6) |
 | Which speed is stable? | **2.0 GHz** (2.006 GHz): all stress tests and about 12 hours of a real program, 0 of 20 038 results wrong. **2.05 GHz is not:** it passes the stress tests, but 5 of 554 results of the same program had a flipped bit (§24.7, fans held at 1 500 rpm) |
 | Recovery from a freeze | Hold the power button ~10 s. A full off/on restores the chip's defaults (*verified*, §5.4) |
 
@@ -469,6 +469,8 @@ get-n-m             row × 16 + col × 4;  slew-init: n-m-adr = mn-table + get-n
 - On an error (`n-m-error`) `slew-init` exits early, so there is no slewing.
 
 ### 15.4 Who writes the divider bit: nobody (*verified*, bounded)
+
+**Correction (2027-01-02, §25.1):** the first row below is wrong about the I²C controller. The start-up code does have an I²C driver for it; the search missed it because the address is built as `f8001003`. Every call of that driver is a read, so the conclusion stands.
 
 | Code | Result |
 |---|---|
@@ -933,6 +935,64 @@ The same test straight after §24.5, without a restart, as `g5-repeat.sh check t
 - 1.9 GHz wasn't run with the real program; it is below 2.0 GHz, which passed (*inference*: at least as stable).
 - One machine, one pair of 1.8 GHz CPUs. Others may need a lower speed.
 - The G5 stays at 2.0 GHz (`install.sh 2.0`, `boot-command` `oc-2.0 mac-boot`).
+
+## 25. Research: ÷2 through sleep, a reset, or hardware? (2027-01-02, read-only)
+
+The question: can sleep (or anything else) switch the clock chip to ÷2 while no CPU runs, or does it need a hardware mod? And was §15's "the Boot ROM never sets it" complete? ROM images as in §15 (5.1.4 and 5.1.5f2); this machine's 5.1.5f0 isn't one of them.
+
+### 25.1 The start-up code has an I²C driver, and only reads with it (*verified*)
+
+- `HWINIT`, the boot block and the recovery copy each contain a driver for the Keywest-type I²C controllers. It addresses their byte lane through `r19`: `lis r19,0xf800; ori r19,r19,0x1003` for the U3 bus (the clock chip's bus), `0x80018000` for the K2 bus; registers at +0x00 mode, +0x10 control, +0x20 status, +0x30 interrupt, +0x50 address, +0x60 subaddress, +0x70 data. Entry points (5.1.5f2): U3 read `fff82c14` / `fff82e30`, U3 write `fff82c20`; boot block `fff03780` / `fff0399c` / `fff0378c`. The `f8001090`/`f80010a0` writes of §15.4 set its bit timing from the bus speed.
+- Every branch into it, counted over the whole ROM (same in 5.1.4 and 5.1.5f2):
+
+| Path | Calls | What they do |
+|---|---|---|
+| U3 bus, write | **0** (start-up code, boot block, recovery copy) | — |
+| U3 bus, read | 22 + 6 in the start-up code, 5 in the boot block (and the recovery copy) | CPU card EEPROM `0xa0` (reference clock, bytes `10–13`; multiplier and bus divider, byte `0d`) and the memory modules' SPD (`0xa0 + 2 × slot`, port 1) |
+| K2 bus, write | 3 | Device `0x6a` and a table; not the clock chip's bus |
+
+- The earlier search (§15.4) looked for `0x1000`–`0x1070` and missed `0x1003`. Indirect calls (`bctr`) weren't traced, but the write entries have no direct caller at all.
+
+### 25.2 The model variants differ only in the bus speed (*verified*)
+
+The 2.0 GHz system config (`Q37high`, product `21c2` rev 0) and this machine's (`Q37med`, rev 1) differ in 7 bytes: the revision, the bus-speed word (1 000 000 000 vs 900 000 000 Hz) and the checksum. No clock-chip data.
+
+### 25.3 Apple's sleep and wake functions for the clock chip (*verified*, detokenized)
+
+| Function (device-tree property) | Flags | Chips | What it writes |
+|---|---|---|---|
+| `platform-do-clockspreading` | `0x90000000` = at init and at wake | CY28512 (two versions) | Read-modify-write of all 9 registers: spread spectrum and slew timing; **register 4 (divider) passes through unchanged** |
+| `platform-do-initclock-pre-sleep` | `0x20000000` = before sleep | CY28512 | The same, with other slew values; register 4 unchanged |
+| `platform-do-clockspreading` | `0x90000000` | CY28508 | Writes a fixed set, `cy28508-defaults` = `df 24 e9 48 e9 31 f0 50 30`: byte 4 `e9` = **÷3**, set 0 at 0.90 GHz. Not present on this machine (§15.4) |
+
+- `finish-clock-generation` connects GPIO frequency select (`mac-io/gpio/frequency-gpio`, switching between two preset register sets) on some boards, the CY28512 way; otherwise the CY28508's I²C slewing is used.
+- So Apple's own sleep and wake handling either keeps the divider or forces ÷3. None of it sets ÷2.
+
+### 25.4 Outside the ROM (*reported*, sources)
+
+- Mac OS X's CPU driver accepts either `cy28508` or `pulsar-legacy-slewing` at `i2c-hwclock@d2` on PowerMac7,2 and 7,3, and a Pulsar at `d4` ([AppleMacRISC4PE `MacRISC4CPU.cpp`](https://github.com/apple-oss-distributions/AppleMacRISC4PE/blob/AppleMacRISC4PE-160.0.9/MacRISC4CPU.cpp#L62-L77)). These ROM images know no Pulsar.
+- Platform-function flags: init `0x80000000`, terminate `0x40000000`, sleep `0x20000000`, wake `0x10000000`, on demand `0x08000000` ([`IOPlatformFunction.h`](https://github.com/apple-oss-distributions/AppleMacRISC4PE/blob/AppleMacRISC4PE-160.0.9/IOPlatformFunction.h#L74-L91)).
+- Sleep: Mac OS X sends the PMU "sleep now", puts `0x100` in the wake vector and calls `ml_ppc_sleep()`; the CPUs lose power and restart through the Boot ROM ([xnu `cpu.c`](https://github.com/apple-oss-distributions/xnu/blob/xnu-792.25.20/osfmk/ppc/cpu.c#L408-L460), [`MacRISC4CPU.cpp`](https://github.com/apple-oss-distributions/AppleMacRISC4PE/blob/AppleMacRISC4PE-160.0.9/MacRISC4CPU.cpp#L528-L578)). After wake the slew loop sends its target again ([`PowerMac7_2_SlewCtrlLoop.cpp`](https://github.com/apple-oss-distributions/AppleMacRISC4PE/blob/AppleMacRISC4PE-160.0.9/IOPlatformPlugins/PowerMac7_2_PlatformPlugin/PowerMac7_2_SlewCtrlLoop.cpp#L127-L177)). Linux doesn't support sleep on this model.
+- CY28508: registers take their defaults at power-up; a `CPU_STOP#` pin stops the CPU outputs. Whether the G5 keeps the chip powered in sleep or through a reset isn't documented.
+- The later 970FX has a ×8/×12 PLL multiplier pin; for the 130 nm 970 this isn't verified. No public dump of a 2003 dual 2.0 GHz board's clock node was found.
+
+### 25.5 What this means
+
+- **A 2003 dual 2.0 GHz can't get ÷2 from this Boot ROM**, yet its table entry needs it. So its board most likely differs in hardware: another clock chip, or a variant that starts at ÷2 (*inference*; Mac OS X knowing a second chip type at the same address fits). Its `.clk-data` and the chip's marking would tell.
+- **Sleep as such doesn't help**: every function that runs at sleep or wake runs on a running CPU, and switching the divider under a running CPU steps its clock by 50 % at once, which froze this G5 twice (§7). Sleep would only help if the switch happens while the CPUs have no power. Only a CPU can write the chip, so the write would have to be the CPU's very last act before the PMU cuts its power (a kernel change), and the chip would have to keep its registers through sleep. The second part is unknown.
+- **The same idea, simpler:** switch, let the CPU freeze, then a warm reset (Control-Command-Power, or the K2 watchdog). A reset restarts the CPUs, and their PLLs should lock onto the new clock as at power-on (*inference*). This works only if the chip keeps its registers through that reset, which is also unknown. If it does, the start-up code would then run at ÷2 with whatever set 0 holds, and write its Reduced entry `40 32` (1.97 GHz at ÷2).
+- **Hardware is needed** if no reset or sleep keeps the registers: an I²C master of its own that writes register 4 before the CPUs start, or a chip that starts at ÷2.
+- **What ÷2 might show:** it removes the VCO wall, but the CPUs already flip bits at 2.05 GHz (§24.7). At 2.05 GHz the VCO runs at 768 MHz, 0.5 % below its ceiling; if the flips come from the clock chip there rather than from the CPUs, 2.05 GHz at ÷2 (VCO 512 MHz) would be clean (*inference*, untested).
+
+### 25.6 Plan: does the chip keep its registers? (needs approval)
+
+Harmless marker: set 1's N (byte 3) `56` → `57`, written together with byte 4 unchanged (`f1 57 2 3 " write-clk-bytes"`). Set 1 isn't used while running (set 0 is, §5.2); if the chip starts on it after a reset, the CPUs would start at 1.82 instead of 1.80 GHz. A full power-off restores the default `56`.
+
+1. In Open Firmware: write the marker, read it back, `reset-all`, read byte 3 again.
+2. The same with Control-Command-Power instead of `reset-all`.
+3. If either keeps `57`: marker, `mac-boot`, sleep, wake, restart, read.
+
+If a reset keeps the registers, ÷2 could be tried in software: first a set 0 entry that is safe at ÷2, then the switch, the freeze, and the reset. That would be a separate plan.
 
 ## Sources
 
