@@ -1156,7 +1156,30 @@ Cold start (Shut Down, then Command-Option-O-F), 1.8 GHz, the 2.0 GHz nvramrc in
 ### 29.6 What it means for ÷2
 
 
-The reset itself would allow it: it comes from the PMU and keeps most of the chip's registers. The idea was to send the PMU its restart first and switch the divider afterwards, so the frozen CPU gets reset anyway. But **register 4, with the divider, is written back to `f1` (÷3) at reset or start-up**, so ÷2 wouldn't survive, and the write back might even hit a CPU already running at ÷2. Unless that writer is found and can be avoided, the reset route is closed; ÷2 then needs hardware or a ROM patch (§25.5).
+The reset itself would allow it: it comes from the PMU and keeps most of the chip's registers. The idea was to send the PMU its restart first and switch the divider afterwards, so the frozen CPU gets reset anyway. But **register 4, with the divider, is written back to `f1` (÷3) at reset or start-up**, so ÷2 wouldn't survive, and the write back might even hit a CPU already running at ÷2. Unless that writer is found and can be avoided, the reset route is closed; ÷2 then needs hardware or a ROM patch (§25.5). **The writer is found: §30.**
+
+## 30. The writer: the SPU microcontroller picks the clock preset (2027-01-02, read-only)
+
+Analysis by GPT-6.3 Astra (xhigh) on the updater files, offline; the points marked *verified* were re-derived here with `tools/romx.py` (LZSS) and `research/div2-analysis/spu_img.py` (FCode literals → image, git-ignored).
+
+- **A separate microcontroller sets the clock chip, before the PowerPC runs.** Both updaters carry an FCode driver `SPU.1.1.1f0` (5.1.4, offset `e5a14`) / `SPU.1.1.1f1` (5.1.5f2, `e5b4c`): LZSS, FCode checksums `82f7` / `adb2` (*verified*). It is the SPU flasher ("Current system has SPU version", "TO BE FLASHED!", `flash-spu-too`); its payload is 130 × 252 bytes of literals plus an 8-byte tail, exactly 32 KiB of MSP430 code for `8000–ffff`, reset vector `fffe` → `80d0` (*verified*). The driver is not in the live ROM (*verified*): the SPU keeps its own firmware.
+- **The writer** (SPU Forth, direct-threaded, *verified*): `CLKSET ( N M R4 )` at `a9ee` = `d2 84 i2c!  swap d2 81 i2c!  d2 82 i2c!  30 d2 88 i2c!  delay`, so register 4, then N, M, then register 8 = `30`. A separate word writes register 0 (`0f` OR'd with a constant, per the analysis `70` → `7f`, read back `ff` with LOCK). **Register 3 is never written.** That is exactly what §29.4/§29.5 measured: 0, 4, 8 rewritten, 3 kept.
+- **The presets** (*verified*, CPU = 8 × output): ÷3 `f1`: `37 31`, `29 23`, `43 31`, `4a 31`, `4b 30` (1.6 GHz), **`58 32` (1.8 GHz)**; ÷2 `b1`: **`45 35` (2.000 GHz)**, `4c 31`, `52 31`, `55 31`.
+- **The choice** is a case on a 16-bit frequency value (× 65536 Hz): `beb` (200 MHz) → 1.6 GHz, **`d69` (225 MHz) → `58 32 f1`**, **`ee6` (250 MHz) → `45 35 b1`, ÷2**, `11e1`/`1312`/`13d9` → the other ÷2 presets (*verified*). The value comes from the **CPU card's EEPROM bytes `10:11`** (ours: 225 MHz, §29.2) (*verified*) and is combined with the **board config in the ROM at `fff03f14`** (read there, *verified*); that the board value caps it is the analysis's reading (*inferred*, the arithmetic is not fully decoded).
+- **The board configs** in the updater (*verified*): PowerMac7,2 ("Q37") has four, selected by the `sys-rev` byte at `fff03f13`:
+
+  | Config | sys-rev | Bus at `fff03f14` |
+  |---|---|---|
+  | Q37high | 0 | `3b9aca00` = 1.0 GHz (dual 2.0) |
+  | **Q37med (ours)** | **1** | **`35a4e900` = 900 MHz** |
+  | Q37low | 2 | `2faf0800` = 800 MHz |
+  | Q37A | 3 | `35a4e900` = 900 MHz |
+
+  Our live ROM matches Q37med except build bytes.
+
+**What it means:** Apple's dual 2.0 gets ÷2 because its board config says 1.0 GHz bus and its CPU EEPROMs say 250 MHz; the SPU then programs `45 35 b1` before the processors start. No patch of the main ROM image can change that first choice (the SPU reads the config area and the EEPROMs itself). A clean ÷2 at power-on would need **both** the board config (the ROM's config area, not the main image) **and** both CPU EEPROMs changed; the SPU also reads EEPROM `38:39` and sets the CPU voltage from it (per the analysis). **Not tested, not recommended** without a way to reprogram the ROM externally: a wrong config or EEPROM can leave the machine unable to start.
+
+Still open: the SPU version actually installed (`dev /spu .properties`, read-only: `version` and `adler32`); the cap arithmetic; whether Open Firmware's slew tables (main image) need the 2.0 row for ÷2.
 
 ## Sources
 

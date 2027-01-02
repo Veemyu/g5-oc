@@ -285,6 +285,17 @@ if __name__ == "__main__":
         prev = n
     write("66-back-to-5e.of", back(0x5e, 0x62))
     write("70-boot-2.05.of", boot_direct(0x60, 2048000000, 1024000000))
+    ss_off = boot_direct(0x60, 2048000000, 1024000000)
+    ss_off[0:3] = [
+        "\\ Boot Mac OS X at 2.048 GHz (entry 60 30 40 32) straight from stock, with",
+        "\\ spread spectrum off (register 0 = bf, as in 90-ss-icp.of): like 70, plus",
+        "\\ the register write and three timing loops before mac-boot. RAM/chip only.",
+    ]
+    i = ss_off.index("obc close-dev")
+    ss_off[i:i] = chip_write(("bf", "60"), 0, "spread spectrum off for Mac OS X",
+                             "[3b]f 60 30 56 f1 30 f0 c0 30", 913, 950, 3,
+                             "2.048 GHz without spread spectrum")
+    write("71-boot-2.05-ss-off.of", ss_off)
     write("80-skip-test.of", skip_test())
     write("82-try-2.3.of", [
         "\\ After 80-skip-test.of (chip at 60 30): request 6c 30 (2.304 GHz,",
