@@ -1008,6 +1008,34 @@ Two independent AI audits (GPT-6.3 Astra and Gemini 4 Neon), read-only against t
 - **Corrected here:** the recovery copy mirrors the start-up code, not the boot block; the K2 writes; the bit-timing source; the CY28508/CY28512 details; the Pulsar citation (PowerMac7,3, timebase sync; no evidence for 2.0 GHz boards); "froze twice" (one of the two freezes in §7 was the divider); the reset idea (no hardware reset); sleep (main supply off); the marker (`57` would have put set 1 above the VCO spec); the test design; and the new open question about registers 0 and 8.
 - Rechecked afterwards: the datasheet's power-up values, `deq@6a`, the wake check at `fff00c0c`, the Developer Note quotes.
 
+## 26. The DDR memory controller: set by software, at start-up (2027-01-02, read-only)
+
+The question: can the U3's DDR memory controller be controlled by software (memory clock, timings)? Sources: the start-up code of 5.1.5f2 (disassembled, as in §25), the Developer Note, Apple's `U3.cpp`/`U3.h`, Linux `uninorth.h`. Register names are ours; neither Apple's published sources nor Linux name these registers.
+
+### 26.1 What the start-up code does (*verified*, 5.1.5f2)
+
+| U3 register | What the start-up code writes | When |
+|---|---|---|
+| `f8000f60`: memory clock | Bits 12–15 pick the DDR clock from a table: 8 = 133.3, 9 = 150, 10 = 166.7, 11 = 183.3, **12 = 200**, 13 = 216.7, 14 = 233.3, 15 = 250 MHz (DDR266 to DDR500). If the clock isn't 200 MHz yet, the model allows DDR400 (system config byte `11` bit 3: set in `58` for the 1.8/2.0 GHz, clear in `50` for the 1.6) and every module's SPD cycle time is at most 5.0 ns, it sets a bit in `f8000f00` and writes `c100c13c` (200 MHz) (`fff83f04`–`fff83f94`) | Once, after reading the SPD and before the timings are set |
+| `f8002050`: memory timings | tRCD (bits 0–2), tRP (3–5), tRAS (6–8), tRFC (10–13) in clock cycles, each from the slower module of a pair (SPD bytes 29, 27, 30, 42) divided by the clock period (`fff841f0`–`fff842f0`) | Once |
+| `f80020f0`, `f8002600`–`f80027f0`, `f8002080`, `f80020e0`, `f8002190`, `f8002520` | `0x6a`, per-rank settings and others; meanings unknown | Once |
+
+- The SPD bytes it reads include memory type (2), rows/columns/banks (3, 4, 5, 17), cycle time (9), refresh (12, expects `82`) and the four timings above. The CAS-latency byte (18) isn't read, so CAS latency is probably fixed by the ROM (*inference*).
+- The Developer Note lists the same U3 with a 333 MHz (PC2700, 1.6 GHz model) or 400 MHz (PC3200) memory bus: the speed is a firmware choice, not different hardware.
+- Mac OS X's `AppleU3` driver handles ECC reporting (U3 Heavy only), the HyperTransport link's speed and width, the DART and sleep. It has no function for memory clock or timings (*verified*, `U3.cpp`/`U3.h`).
+
+### 26.2 What this means
+
+- **Yes, but at start-up.** The memory clock and the timings are chosen by the Boot ROM's start-up code from the DIMMs' SPD and a per-model flag, then left alone.
+- **Memory clock later: most likely not.** It's switched before memory is in use, like the CPU clock chip's divider before the CPUs start; changing it under running memory would need the DDR interface to resynchronise (*inference*). A different memory clock (e.g. 216.7 MHz) would need modified start-up code, i.e. a flashed ROM.
+- **Timings later: unknown.** Some memory controllers accept new timings while running; whether the U3 does isn't known. Looser values would be low-risk, tighter ones could corrupt data.
+- **The safe software route is the SPD:** the start-up code takes the slower module's values, so modules with faster SPD values get faster timings automatically.
+- The memory clock has its own setting in the U3 (a table of absolute frequencies), so it most likely doesn't follow the CPU clock chip or the overclock (*inference*; not measured).
+
+### 26.3 Read-only check (with the next Open Firmware session)
+
+`f8000f60 l@ .`, `f8000f00 l@ .`, `f8002050 l@ .`, `f80020f0 l@ .`: the memory clock and timings as set on this machine, with the stock 1.5 GB. Reads only.
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
