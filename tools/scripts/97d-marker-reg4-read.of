@@ -1,0 +1,31 @@
+\ Register-4 test, part 2 of 2, after reset-all and the telnet line:
+\ read registers 4 and 8, restore them, auto-boot? true.
+\ f2 kept: nothing rewrites register 4 at reset or start-up.
+hex
+#! confirm opens the clock-chip node (handle 'rck')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value rck
+#! expect ^[1-9a-f][0-9a-f]+$
+rck .
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect ([0-9a-f]{2} ){8}[0-9a-f]{2}
+#! reject 00 00 00 00 00 00 00 00 00
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+#! confirm restore: registers 3-4 = 56 f1 (power-on default)
+f1 56 2 3 " write-clk-bytes" rck $call-method
+#! confirm restore: registers 7-8 = c0 30 (as after every start)
+30 c0 2 7 " write-clk-bytes" rck $call-method
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect [7f]f 40 32 56 f1 30 f0 c0 30
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+rck close-dev
+#! confirm setenv auto-boot? true (back to normal)
+setenv auto-boot? true
+#! multiline
+#! expect true
+printenv auto-boot?

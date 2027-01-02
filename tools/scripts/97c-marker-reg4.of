@@ -1,0 +1,34 @@
+\ Register-4 test (FINDINGS 29.5), part 1 of 2: markers in register 4
+\ (f1 -> f2: set 1's M 31 -> 32, in spec; the divider bit stays 1 = /3)
+\ and register 8 (30 -> b0: ICP tracking on, the datasheet default),
+\ then reset-all. Part 2 shows whether either is rewritten at reset or
+\ start-up, as register 0 was (29.4).
+hex
+#! confirm setenv auto-boot? false (Open Firmware stops after the reset)
+setenv auto-boot? false
+#! multiline
+#! expect false
+printenv auto-boot?
+#! confirm opens the clock-chip node (handle 'rck')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value rck
+#! expect ^[1-9a-f][0-9a-f]+$
+rck .
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect [7f]f 40 32 56 f1 30 f0 c0 30
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+#! confirm clock chip: registers 3-4 = 56 f2 (marker in set 1's M)
+f2 56 2 3 " write-clk-bytes" rck $call-method
+#! confirm clock chip: registers 7-8 = c0 b0 (ICP tracking on)
+b0 c0 2 7 " write-clk-bytes" rck $call-method
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect [7f]f 40 32 56 f2 30 f0 c0 b0
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+rck close-dev
+#! confirm reset-all: Open Firmware restarts, telnet ends
+reset-all

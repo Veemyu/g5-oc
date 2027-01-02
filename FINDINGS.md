@@ -1146,9 +1146,17 @@ Cold start (Shut Down, then Command-Option-O-F), 1.8 GHz, the 2.0 GHz nvramrc in
 - Before the reset Open Firmware wrote its NVRAM (`auto-boot?` false) to the flash: "erasing fff06000 of AMD part / flashing fff06000 of AMD part".
 - Restored afterwards: registers back to `ff 40 32 56 f1 30 f0 c0 30`, `auto-boot?` true.
 
-### 29.5 What it means for ÷2
+### 29.5 Registers 4 and 8, and how `reset-all` resets (*verified*)
 
-A reset that keeps the clock chip's registers exists. So ÷2 would survive a reset, if the reset could still happen after the switch: the switch freezes the CPU at once (§7), and `reset-all` needs a running CPU. Next questions, offline: how `reset-all` resets the machine (which command, and how long until it acts), and who writes register 0.
+- `see reset-all`: `: (reset-all) ff98e4d0 ^ff85.e9a0 sync-nvram ^ff86.0db4 begin _pmu-ihandle if " restart" _pmu-ihandle $call-method then 1f4 ms again ;`. It writes NVRAM, runs two native words (one with a device-node argument, one that calls `disable-alarms`; both are machine code, `see` can't show them), then asks the **PMU** to restart, every 500 ms until it does. The reset comes from the PMU, not the CPU.
+- Second test (`97c-marker-reg4.of`, `97d-marker-reg4-read.of`): register 4 `f1` → `f2` (only set 1's M, within spec; the divider bit unchanged) and register 8 `30` → `b0`, then `reset-all`. Afterwards: **`f1` and `30`**, both rewritten.
+- So at reset or start-up registers **0, 4 and 8** are written back (`ff`, `f1`, `30`), register 3 is not (§29.4). None of the native code does it: the start-up code's only write of 5 bytes from register 4 goes to `0x6a`, the audio equalizer (`fff83d7c`). The writer is in Open Firmware's start-up or in the native words before the reset; not found yet.
+- `my-clock-data` (`ff95e4d0`) holds only `de ad be ef …`: not the source.
+
+### 29.6 What it means for ÷2
+
+
+The reset itself would allow it: it comes from the PMU and keeps most of the chip's registers. The idea was to send the PMU its restart first and switch the divider afterwards, so the frozen CPU gets reset anyway. But **register 4, with the divider, is written back to `f1` (÷3) at reset or start-up**, so ÷2 wouldn't survive, and the write back might even hit a CPU already running at ÷2. Unless that writer is found and can be avoided, the reset route is closed; ÷2 then needs hardware or a ROM patch (§25.5).
 
 ## Sources
 
