@@ -1295,6 +1295,28 @@ Wrong outputs kept on the G5 in `~/Desktop/g5-kit/stability/translate/wrong/2027
 
 Afterwards the G5 stays at 2.048 GHz with spread spectrum off until the next restart; the nvramrc then boots 2.0 GHz again.
 
+## 33. Result: hot CPUs with a cool U3, the CPUs are the culprit (2027-01-02, *measured*)
+
+**Setup (the user's split test).** Same boot as §32 (2.048 GHz, spread spectrum off). G5 Sensors: the four CPU fans at Apple's default (300 rpm, Apple's loop raises them only near its target), the backside fan ("Back of the logic board", cools the U3) at 100 % = 3213 rpm. The card-slot fan reads 0 rpm because it is not connected (*verified with the user*). `start.sh translate 1800 2.05-cpuhot` plus the 65 °C guard; **stopped by hand at 267 s** (`stop.sh`) because about half of the results were wrong and the kernel runs on the same CPUs.
+
+**Result: 116 results, 27 wrong.** Temperatures from the monitor (every ~30 s):
+
+| From | CPU A / B | U3 | Power A / B | Core V A / B | Wrong in the next ~30 s |
+|---|---|---|---|---|---|
+| 0–150 s | 35 → 52 / 34 → 49 °C | 41 → 39.5 °C | 74 / 64 W | 1.43 / 1.44 | 0 |
+| 151 s | 54.4 / 51.1 °C | 39.5 °C | 76 / 65 W | 1.43 / 1.44 | 4 |
+| 181 s | 55.6 / 52.3 °C | 39.2 °C | 73 / 63 W | 1.43 / 1.44 | 4 |
+| 211 s | 58.1 / 54.1 °C | 39.4 °C | 77 / 65 W | 1.43 / 1.44 | 10 |
+| 242 s | 59.8 / 55.5 °C | 39.4 °C | 76 / 65 W | 1.43 / 1.44 | 9 |
+
+- **The CPUs are the culprit:** with the U3 at 39 °C (12 °C cooler than during the §32 errors) the errors come anyway and grow steeply with CPU temperature, to about half of all results at CPU A 58–60 °C. A hot U3 is not needed.
+- **Onset:** here the first error came at CPU A 54.4 °C; in §32 errors came from 47.6 °C, with the U3 at ≥ 50.9 °C. Whether the U3/bus shifts the onset, or the sensor reads differently with the backside fan at 100 %, is open: at the old rate only ~1 error was expected in this run's 48–54 °C window, so its 0 says little.
+- **Signature:** all 37 wrong bytes (27 results) are single-bit flips **0 → 1**: bit 0 ×34, bit 2 ×2, bit 1 ×1, never 1 → 0. Text bytes `p`→`q`, `t`→`u`, `s`→`w`, `n`→`o`, `f`→`g`, `)`→`+`. The same positions recur (10010874, 7392039, 9542965, 8511870, 6930072, 10189243), and both g5-repeat workers produce them (5 kept outputs each). A repeatable, data-dependent timing path that starts failing as the CPU warms (*inference*), not random upsets.
+- **CPU A** runs hotter and draws more power than CPU B (74–77 vs 63–65 W) at the same voltage.
+- Wrong outputs kept on the G5 in `~/Desktop/g5-kit/stability/translate/wrong/20270102-191153`.
+
+**What it means for 2.0 GHz (open):** 2.0 GHz was error-free up to CPU A 50.0 °C (§32, fans at 1500 rpm). Above that it is **untested**; with Apple's default fan curve the CPUs run toward ~60 °C, where 2.05 GHz fails heavily. A short, guarded ramp like this one at 2.0 GHz would show whether its margin reaches 60 °C. Until then: keep the G5 Sensors minimums (1500 rpm) when running at 2.0 GHz.
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
