@@ -1262,6 +1262,39 @@ And the scripts' own `oct0` (loop at body+18) after `here negate 1f and allot` p
 - Side result: interrupts in Open Firmware (EE on) cost ~0.4 % of the CPU during the loop.
 - Restored afterwards: chip `40 32` (Apple's `slew-low`), `use-nvramrc?` true (saved with `sync-nvram`), `boot-command` `oc-2.0 mac-boot`.
 
+## 32. Result: session C, 2.05 GHz without spread spectrum (2027-01-02, *measured*)
+
+**Setup.** Script 71 from a cold start: stock check 1457 ms (with the §31 fix), Apple's `slew-high` to `60 30`, 10 loops at 931 ms, the 8 property patches, then register 0 = `bf`. Read-back `bf 60 30 56 f1 30 f0 c0 30` (LOCK, spread spectrum off), 3 loops at 931 ms, `mac-boot`. Tiger: `hw.cpufrequency` 2048000000, `hw.busfrequency` 1024000000. G5 Sensors running (CPU fans 1500 rpm minimum, as in §24), `sh ~/oc-logs/start.sh translate 1800 2.05-ssoff` with a guard that stopped only at 65 °C. Core voltage 1.43/1.44 V under load, 74/64 W.
+
+**Result: 819 results, 3 wrong**, the first after 27.5 min:
+
+| Time | Output | Byte | Wrong | Right |
+|---|---|---|---|---|
+| 1650 s | translate-b1.7.3 | 10010874 | `0x71` | `0x70` (bit 0, the same byte as in §24) |
+| 1655 s | translate-a1.2.6 | 10189243 | `0x77` | `0x73` (bit 2, new) |
+| 1781 s | translate-b1.7.3 | 10010874 | `0x71` | `0x70` (g5-repeat's second worker) |
+
+Wrong outputs kept on the G5 in `~/Desktop/g5-kit/stability/translate/wrong/20270102-183504`.
+
+**Spread spectrum off vs on.** Overall 3/819 (0.37 %, 95 % CI 0.08–1.07 %) vs 5/554 (0.90 %, 0.29–2.09 %); Fisher's exact test p = 0.18 one-sided. No significant difference. The datasheet setting was ±0.25 % (center spread, 0.5 % total, linear, ~31 kHz at M = 48); the mean clock is the same either way (931 ms with and without).
+
+**The errors follow temperature** (monitor log every ~30 s; *measured*, threshold chosen after the fact):
+
+| Run | Time with CPU A ≥ 47.5 °C and U3 ≥ 50.9 °C | Errors then | Errors below |
+|---|---|---|---|
+| 2026-12-31 15:22, SS on (started warm, CPU A 52.7 °C) | 574 of 605 s, ~264 results | 4 | 0 |
+| 2026-12-31 15:42, SS on | last 91 s, ~42 results | 1 | 0 |
+| 2027-01-02 18:35, SS off (cold start) | last 241 s, ~110 results | 3 | 0 of ~709 |
+
+- All 8 wrong results came in the hot ~30 % of the results; if errors didn't depend on temperature, that would happen by chance with p ≈ 7·10⁻⁵. Because the threshold was picked from this data, that number overstates the certainty; a planned test must confirm it.
+- In the hot phase the rate is similar with and without spread spectrum (3 of ~110 vs 5 of ~306), so spread spectrum off gave no visible margin. Today's lower overall rate comes from 25 cool minutes after a cold start.
+- CPU and U3 temperatures rise together here, so which one matters (the CPU cores, or the U3 and the 1.024 GHz processor bus) is open. The same bit of the same byte fails repeatedly, in both workers: a data/instruction-pattern-dependent timing path, not random noise (*inference*).
+- **At 2.0 GHz the same temperatures are harmless:** its 11 h run (§24, fans at 1500 rpm as here) spent ~100 % of its monitor samples above the threshold (CPU A up to 50.0 °C, U3 up to 52.9 °C) with 0 of 18,147 wrong; the 1 h run 83 % (up to 48.6 / 52.0 °C), 0 of 1,608.
+
+**Next (proposals, not done):** (1) 2.05 GHz with higher fan minimums so CPU A stays < 47 °C and U3 < 50 °C for 30 min: 0 errors expected if the threshold is real. (2) Separate CPU and U3: keep the CPU fans high and the backside (U3) fan low, then the reverse.
+
+Afterwards the G5 stays at 2.048 GHz with spread spectrum off until the next restart; the nvramrc then boots 2.0 GHz again.
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
