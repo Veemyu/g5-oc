@@ -1070,6 +1070,46 @@ On a Power Mac G5 Quad (Late 2005, DDR2, 16 GB official), pc297 and sasho648 use
 - **Unknown:** whether address line A13 reaches the slots (the Developer Note's "13-bit" sentence says no, its 14-row entries say yes); whether the U3's rank decoding and the rest of the start-up code handle 1 GB ranks and more than 8 GB; whether Open Firmware's `/memory` needs the same hand edit as on DDR2. No report of 2 GB DDR1 modules in a PowerMac7,2 or 7,3 was found.
 - **A test would need:** one matched pair of PC3200 unbuffered non-ECC modules, 2 GB each, dual rank, 16 chips of 1 Gbit (128M × 8), SPD 14 rows / 11 columns / 4 banks. Modules with 32 chips (512 Mbit ×4 or stacked) exceed the 16-chip limit. If the G5 beeps at start-up, it refused them (*inference*: no harm). `dev /memory .properties` in Open Firmware shows what it detected.
 
+## 28. Plan: what to read and test next on the G5 (2027-01-02)
+
+Now: Mac OS X at 2.0 GHz through the nvramrc (`boot-command` `oc-2.0 mac-boot`, `auto-boot?` true). Each write needs approval as before; reads are listed so they can be done in one go.
+
+### Session A: Open Firmware, reads, then the retention test (about 1 hour, at the machine)
+
+Start: hold the power button until the Mac is off (the clock chip starts from its power-up values), switch on with Command-Option-O-F held, type the telnet line at `0 >`.
+
+| # | What | Kind | Answers |
+|---|---|---|---|
+| A1 | Clock chip, fresh read (buffer cleared first) | read | Registers 0 and 8 straight after a cold start (§25.1) |
+| A2 | U3: `f8000f00`, `f8000f60`, `f8002050`, `f80020f0`, `f8002080`, `f80020e0`, `f8002190`, `f8002520`, `f8002600`–`f80027f0` | read | Memory clock and timings (§26.3) |
+| A3 | `dev /memory .properties`; the CPU card EEPROM node (`cpuid@a0`) | read | How memory is described (§27); the CPU's reference clock and multiplier bytes (§15.3) |
+| A4 | Checksums of the live ROM's parts (boot block, start-up code, Open Firmware image), compared with 5.1.4 and 5.1.5f2; dump of the start-up code `fff80030`–`fff84d30` | read | Whether 5.1.5f0 differs where it matters (§25) |
+| A5 | Dump of the whole 1 MB ROM | read | joevt's request (§25.8). What's shared leaves out the NVRAM (`fff04000`–`fff07fff`) and is checked for the serial number |
+| A6 | Retention test (§25.6): `setenv auto-boot? false`; markers byte 3 → `55`, byte 0 → `bf`; fresh read; `reset-all`; telnet line again; fresh read; restore and `setenv auto-boot? true` | write (markers within spec) | Do the registers survive `reset-all`; does anything at start-up write register 0 |
+
+End: power off (chip back to its defaults) and start normally, at 2.0 GHz through the nvramrc; or go on with session C.
+
+A5 is about 65 000 lines of hex over telnet. The alternative is `/dev/mem` in Mac OS X (it exists, readable by root only, so it needs your password; whether it maps the ROM is untested).
+
+### Session B: 2.0 GHz with Apple's own fan curve (1–2 hours, nobody needed at the machine)
+
+B1: G5 Sensors "Restore Default Fan Curve", then `g5-repeat.sh check translate 3600` with the temperature log; stop at the first wrong result or CPU ≥ 65 °C. Answers the open condition of §24.7: so far the long runs had the fans held at 1 500 rpm. Possible in today's state, no restart.
+
+### Session C: 2.05 GHz with spread spectrum off (about 1.5 hours)
+
+C1: from Open Firmware, the 2.05 GHz boot (`70-boot-2.05.of`) plus register 0 = `bf` before `mac-boot`; then `check translate 1800`. At the earlier rate (5 of 554) about 7 or 8 wrong results are expected in 30 minutes (about 830 translations), and none at all would happen by chance with about 0.06 %; none would point to the VCO's ±0.25 % swing as the cause (§25.5). No real work on the G5 meanwhile; a normal restart returns to 2.0 GHz. Can follow session A directly.
+
+### Later (needs hardware or a decision)
+
+- RAM: 8 × 1 GB, then `g5-mburn` and `dev /memory`; 2 GB DDR1 modules (§27.2) need buying.
+- ÷2: the hardware route or a ROM patch (§25.5, §25.8), each a plan of its own.
+- G5 Sensors: build `b8b6220` on the G5.
+- Reply to joevt with the dump (A5).
+
+### Prepared beforehand, without the G5
+
+Open Firmware scripts for A1–A4 and A6 (`96-read-state.of`, `97-retention.of`) with a checksum word and a buffer-clearing read; the same checksums computed locally for 5.1.4 and 5.1.5f2; `71-boot-2.05-ss-off.of` for C1.
+
 ## Sources
 
 The `research/` copies are kept locally and not published (third-party copyrighted material); links are given where available.
