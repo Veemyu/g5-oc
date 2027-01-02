@@ -1,0 +1,33 @@
+\ Session A6 (FINDINGS 25.6, 28), part 2 of 2, after reset-all and
+\ the telnet line: read the markers, restore, boot at 2.0 GHz.
+\ 55 and bf kept: the registers survive reset-all, and nothing at
+\ start-up writes register 0. 56 and ff: the chip was reset.
+hex
+#! confirm opens the clock-chip node (handle 'rck')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value rck
+#! expect ^[1-9a-f][0-9a-f]+$
+rck .
+#! note after reset-all: buffer cleared before the read
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect ([0-9a-f]{2} ){8}[0-9a-f]{2}
+#! reject 00 00 00 00 00 00 00 00 00
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+#! confirm restore: registers 3-4 = 56 f1 (power-on default)
+f1 56 2 3 " write-clk-bytes" rck $call-method
+#! confirm restore: registers 0-1 = ff 40 (spread spectrum on)
+40 ff 2 0 " write-clk-bytes" rck $call-method
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect [7f]f 40 32 56 f1 30 f0 c0 30
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+rck close-dev
+#! confirm setenv auto-boot? true (back to normal)
+setenv auto-boot? true
+#! multiline
+#! expect true
+printenv auto-boot?

@@ -1,0 +1,80 @@
+\ Session A (FINDINGS 28), reads only, after a cold start at stock:
+\ A1 clock chip with the read buffer cleared, A2 the U3's memory
+\ clock and timings, A3 memory and CPU card EEPROM nodes, A4
+\ checksums of the live Boot ROM's parts (5.1.5f0).
+hex
+#! confirm opens the clock-chip node (handle 'rck')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value rck
+#! expect ^[1-9a-f][0-9a-f]+$
+rck .
+#! note A1: the buffer .clk-data prints (ff95d069), cleared first
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect ([0-9a-f]{2} ){8}[0-9a-f]{2}
+#! reject 00 00 00 00 00 00 00 00 00
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+#! note A2: U3 registers; the first line is a single test read
+: oc-l. ( a -- ) dup . ." = " l@ . ;
+#! confirm read U3 f8000000 (first U3 register read in Open Firmware)
+#! expect ^f8000000 = [0-9a-f]+$
+f8000000 oc-l.
+#! expect ^f8000f00 = [0-9a-f]+$
+f8000f00 oc-l.
+#! expect ^f8000f60 = [0-9a-f]+$
+f8000f60 oc-l.
+#! expect ^f8002050 = [0-9a-f]+$
+f8002050 oc-l.
+#! expect ^f80020f0 = [0-9a-f]+$
+f80020f0 oc-l.
+#! expect ^f8002080 = [0-9a-f]+$
+f8002080 oc-l.
+#! expect ^f80020e0 = [0-9a-f]+$
+f80020e0 oc-l.
+#! expect ^f8002190 = [0-9a-f]+$
+f8002190 oc-l.
+#! expect ^f8002520 = [0-9a-f]+$
+f8002520 oc-l.
+: oc-ranks ( -- ) f8002800 f8002600 do i oc-l. cr 10 +loop ;
+#! multiline
+#! expect f80027f0 = [0-9a-f]+
+oc-ranks
+#! note A3: memory and CPU card EEPROM nodes
+dev /memory@0,0
+#! multiline
+#! timeout 30
+.properties
+dev /u3@0,f8000000/i2c@f8001000/cpuid@a0
+#! multiline
+#! timeout 30
+.properties
+dev /u3@0,f8000000/i2c@f8001000/cpuid@a2
+#! multiline
+#! timeout 30
+.properties
+device-end
+#! note A4: checksums; 5.1.5f2 gives start 1d98d77e, recovery 33fdb402,
+#! note main 9ea78e55, start-up code b7a76d83; config = Q37med 94966e67
+: oc-sum ( a n -- s ) 0 -rot bounds ?do i l@ + 4 +loop ffffffff and ;
+#! note the ROM isn't mapped for reads; map it 1:1 through the root node
+#! confirm opens the root node (handle 'rooth')
+" /" open-dev value rooth
+#! confirm map-in of the Boot ROM, fff00000-ffffffff (read mapping)
+#! expect ^fff00000$
+fff00000 100000 " map-in" rooth $call-method dup . value romv
+#! expect ^[0-9a-f]+$
+fff00000 3f00 oc-sum .
+#! expect ^[0-9a-f]+$
+fff03f00 80 oc-sum .
+#! expect ^[0-9a-f]+$
+fff08000 78000 oc-sum .
+#! expect ^[0-9a-f]+$
+fff80000 80000 oc-sum .
+#! expect ^[0-9a-f]+$
+fff80030 4d00 oc-sum .
+: oc-blks ( -- ) 100000 0 do fff00000 i + 10000 oc-sum . 10000 +loop ;
+#! multiline
+#! timeout 30
+oc-blks
+rck close-dev

@@ -1,0 +1,35 @@
+\ Session A6 (FINDINGS 25.6, 28), part 1 of 2: markers in the clock
+\ chip, then reset-all. Registers 3-4 = 55 f1 (set 1's N 56 -> 55, in
+\ spec; M and the divider unchanged), 0-1 = bf 40 (spread spectrum
+\ off, N0 unchanged). auto-boot? false keeps Open Firmware at the prompt
+\ after the reset. Then type the telnet line again and run part 2.
+hex
+#! confirm setenv auto-boot? false (Open Firmware stops after the reset)
+setenv auto-boot? false
+#! multiline
+#! expect false
+printenv auto-boot?
+#! confirm opens the clock-chip node (handle 'rck')
+" /u3@0,f8000000/i2c@f8001000/i2c-hwclock@d2" open-dev value rck
+#! expect ^[1-9a-f][0-9a-f]+$
+rck .
+#! note before: stock at the prompt, buffer cleared before the read
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect [0-9a-f]{2} 40 32 56 f1 30 f0 c0 30
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+#! confirm clock chip: registers 3-4 = 55 f1 (marker in set 1)
+f1 55 2 3 " write-clk-bytes" rck $call-method
+#! confirm clock chip: registers 0-1 = bf 40 (spread spectrum off)
+40 bf 2 0 " write-clk-bytes" rck $call-method
+#! confirm clear the buffer .clk-data prints (ff95d069, driver RAM)
+ff95d069 9 erase
+#! multiline
+#! expect [3b]f 40 32 55 f1 30 f0 c0 30
+#! confirm I2C read of the clock-chip registers
+" .clk-data" rck $call-method
+rck close-dev
+#! confirm reset-all: Open Firmware restarts, telnet ends
+reset-all

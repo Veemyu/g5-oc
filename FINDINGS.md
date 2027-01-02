@@ -151,6 +151,7 @@ Properties Mac OS X uses (*verified*):
 - Set 1 stays at its power-on default `56 31` (1.797 GHz at ÷3, **2.70 GHz at ÷2**). FSEL has an internal pull-up, so the chip probably starts on set 1 at power-on (*inference*).
 - Bytes 0, 1–2 and 8 are written by the start-up code: same values after power-button restarts and after a 1-minute unplug (*verified*). Spread spectrum is **not** set by Mac OS X, which corrects an earlier inference.
 - **Correction (2027-01-02, §25.1):** only bytes 1–2 are written, by Open Firmware (`slew-low`). No code in the ROM images writes bytes 0 or 8, and they differ from the datasheet's power-up values (`1f`, `9f` with LOCK; `b0`). Who sets them is open.
+- **Update (§29.4):** register 0 *is* written at reset or start-up: after `reset-all` a `bf` was back to `ff`, while a marker in register 3 survived. The writer wasn't found in the ROM analysis.
 
 ### 5.3 Write paths (*verified*)
 
@@ -1109,6 +1110,45 @@ C1: from Open Firmware, the 2.05 GHz boot (`70-boot-2.05.of`) plus register 0 = 
 ### Prepared beforehand, without the G5
 
 Open Firmware scripts for A1–A4 and A6 (`96-read-state.of`, `97-retention.of`) with a checksum word and a buffer-clearing read; the same checksums computed locally for 5.1.4 and 5.1.5f2; `71-boot-2.05-ss-off.of` for C1.
+
+## 29. Result: session A, Open Firmware reads and the retention test (2027-01-02, *verified*)
+
+Cold start (Shut Down, then Command-Option-O-F), 1.8 GHz, the 2.0 GHz nvramrc installed but not run. Scripts `96-read-state.of`, `97a-retention-markers.of`, `97b-retention-read.of`, `98-dump-rom.of`; logs `tools/logs/ofw-20270102-*` and `ofw-hold-20270102-*`.
+
+### 29.1 Clock chip and U3 (A1, A2)
+
+- Clock chip after a cold start, fresh read: `ff 40 32 56 f1 30 f0 c0 30`. `.clk-data` dumps a buffer at `ff95d069` and ignores a failed read; it was cleared first (`00 … 00`), so this is a real read. (`my-clock-data`, `ff95e4d0`, is a different buffer.)
+- U3 (§26): memory clock `f8000f60` = `2100c13c`, i.e. 200 MHz (DDR400). Timings `f8002050` = `4a6b2000`: tRCD 3, tRP 3, tRAS 8, tRFC 14 clocks (15/15/40/70 ns). Others: `f8000000` = `b3`, `f8000f00` = `1203ad`, `f80020f0` = `3a`, `f8002080` = `0`, `f80020e0` = `80000000`, `f8002190` = `a8000000`, `f8002520` = `08c2308c`; the 32 registers at `f8002600`–`f80027f0` alternate `3b8ee0e0` with per-rank values.
+
+### 29.2 Memory and CPU cards (A3)
+
+- `/memory@0,0`: three 512 MB ranks (1.5 GB), `bank-sizes` `20000000 0 20000000 20000000`, all modules `PC3200U-30330`; `dimm-info` holds each module's SPD.
+- `cpuid@a0`/`@a2` (CPU card EEPROMs): byte `0d` = `82` (×8, bus ÷2) and bytes `10–13` = `0d693a40` = 225 000 000 Hz, the reference clock, as the start-up code reads them (§15.3, §25.1). They also hold the cards' serial numbers (not copied here).
+
+### 29.3 The live Boot ROM, 5.1.5f0 (A4, A5)
+
+- Open Firmware doesn't map the Boot ROM for ordinary reads: `fff00000 l@` and `fef00000 l@` give "Invalid memory access" (harmless). The root node's `map-in` (one address cell) maps it 1:1: `fff00000 100000 " map-in" <root> $call-method`.
+- `/rom@0,ff800000/boot-rom@fff00000`: "Apple PowerMac7,2 5.1.5f0 BootROM built on 02/16/04 at 13:01:10". Its `info` property lists each part with a checksum that is also the part's last four bytes (recovery `89bce0ea`, main `e2a0d097`, config `e037303f`, start part `1009880e`).
+- Full dump over telnet, without the NVRAM (`fff04000`–`fff07fff`): about 35 minutes of `dump` text. Every part matches the 32-bit word sum Open Firmware computed itself on the ROM (start `2da25880`, config `8bb36746`, recovery `014888b2`, main `69e9522b`); no byte missing, no duplicate disagreeing. Once the output stalled: Open Firmware's pager ("More [<space>,<cr>,q,a]") held its prompt back until the next key; answering `a` turns paging off.
+- **5.1.5f0's start-up code is 5.1.4's** except for 33 bytes in a data table at `fff846b8` (memory settings; `f80020f0` = `3a` comes from it); the boot block differs only in version bytes. The I²C driver and its calls are the same: **0 writes on the clock chip's bus**, 22 + 6 + 5 reads, 3 K2 writes (§25.1 holds for this machine).
+- The test area (`fff03fc0`) holds a serial number; a copy for sharing has it and the NVRAM blanked (kept locally, `research/`).
+
+### 29.4 Retention through `reset-all` (A6, §25.6)
+
+| | Register 0 | Register 3 | Register 4 |
+|---|---|---|---|
+| Before (cold start) | `ff` | `56` | `f1` |
+| Markers written | `bf` (spread spectrum off) | `55` | `f1` |
+| After `reset-all` | **`ff`** | **`55`** | `f1` |
+
+- **The clock chip keeps its registers through `reset-all`**: the marker in register 3 survived, so the chip was neither reset nor without power.
+- **Register 0 is written at reset or start-up:** spread spectrum was switched on again. So the original statement of §5.2 was right; no writer was found in the ROM analysis (§25.1, §25.7), so the path is still unknown.
+- Before the reset Open Firmware wrote its NVRAM (`auto-boot?` false) to the flash: "erasing fff06000 of AMD part / flashing fff06000 of AMD part".
+- Restored afterwards: registers back to `ff 40 32 56 f1 30 f0 c0 30`, `auto-boot?` true.
+
+### 29.5 What it means for ÷2
+
+A reset that keeps the clock chip's registers exists. So ÷2 would survive a reset, if the reset could still happen after the switch: the switch freezes the CPU at once (§7), and `reset-all` needs a running CPU. Next questions, offline: how `reset-all` resets the machine (which command, and how long until it acts), and who writes register 0.
 
 ## Sources
 

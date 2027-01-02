@@ -1,0 +1,22 @@
+\ Session A5 (FINDINGS 28): dump of the live Boot ROM (5.1.5f0) for
+\ comparison and for joevt. Leaves out the NVRAM (fff04000-fff07fff).
+\ Check the test area (fff03f80) for a serial number before sharing.
+hex
+#! note the ROM isn't mapped for reads; map it 1:1 through the root node
+#! confirm opens the root node (handle 'rooth')
+" /" open-dev value rooth
+#! confirm map-in of the Boot ROM, fff00000-ffffffff (read mapping)
+#! expect ^fff00000$
+fff00000 100000 " map-in" rooth $call-method dup . value romv
+#! note start part and config block, fff00000-fff03fff
+#! multiline
+#! timeout 120
+fff00000 4000 dump
+#! note recovery image, fff08000-fff7ffff
+#! multiline
+#! timeout 1200
+fff08000 78000 dump
+#! note main image, fff80000-ffffffff
+#! multiline
+#! timeout 1200
+fff80000 80000 dump
