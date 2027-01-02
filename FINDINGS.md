@@ -1091,9 +1091,9 @@ End: power off (chip back to its defaults) and start normally, at 2.0 GHz throug
 
 A5 is about 65 000 lines of hex over telnet. The alternative is `/dev/mem` in Mac OS X (it exists, readable by root only, so it needs your password; whether it maps the ROM is untested).
 
-### Session B: 2.0 GHz with Apple's own fan curve (1–2 hours, nobody needed at the machine)
+### Session B: dropped
 
-B1: G5 Sensors "Restore Default Fan Curve", then `g5-repeat.sh check translate 3600` with the temperature log; stop at the first wrong result or CPU ≥ 65 °C. Answers the open condition of §24.7: so far the long runs had the fans held at 1 500 rpm. Possible in today's state, no restart.
+A long run at Apple's own fan curve was dropped (decision 2027-01-02): the 11-hour run (§24.6) stands, and §24.7's condition (fans held at 1 500 rpm) stays as stated. A test started at 14:34 was stopped after about a minute.
 
 ### Session C: 2.05 GHz with spread spectrum off (about 1.5 hours)
 
