@@ -1179,7 +1179,88 @@ Analysis by GPT-6.3 Astra (xhigh) on the updater files, offline; the points mark
 
 **What it means:** Apple's dual 2.0 gets ÷2 because its board config says 1.0 GHz bus and its CPU EEPROMs say 250 MHz; the SPU then programs `45 35 b1` before the processors start. No patch of the main ROM image can change that first choice (the SPU reads the config area and the EEPROMs itself). A clean ÷2 at power-on would need **both** the board config (the ROM's config area, not the main image) **and** both CPU EEPROMs changed; the SPU also reads EEPROM `38:39` and sets the CPU voltage from it (per the analysis). **Not tested, not recommended** without a way to reprogram the ROM externally: a wrong config or EEPROM can leave the machine unable to start.
 
-Still open: the SPU version actually installed (`dev /spu .properties`, read-only: `version` and `adler32`); the cap arithmetic; whether Open Firmware's slew tables (main image) need the 2.0 row for ÷2.
+Still open: the cap arithmetic; whether Open Firmware's slew tables (main image) need the 2.0 row for ÷2.
+
+**Installed SPU (*verified* on the G5, 2027-01-02):** `dev /spu .properties` shows `version 000111f0`, `adler32 26a74264`. The decoded 1.1.1f0 image stores exactly these at `fe00` (`0001 11f0`) and `ff00` (`26a7 4264`): the G5 runs the SPU firmware analysed above.
+
+## 31. The "5 % slower CPU" that wasn't: code alignment in Open Firmware on the 970 (2027-01-02, *verified*)
+
+**Summary.** Script 71 stopped at its first check because Open Firmware's timing loop took 5.3 % longer than in every earlier session. The CPU clock was fine. Apple's Open Firmware compiles Forth into PowerPC machine code. The same three-instruction loop costs **exactly one more CPU cycle per pass** unless the compiled word lands at a particular address modulo 32 bytes. On 2026-12-30/31 the timing word happened to land on a fast address; on 2027-01-02 it landed on a slow one. The scripts now place it on a fast address every time.
+
+### 31.1 Symptom
+
+Script 71 (§28 session C) times `oct1` (10⁸ passes of `do 1+ loop`) at stock. The chip read `ff 40 32 56 f1 30 f0 c0 30`, Open Firmware's reduced 1.311 GHz. The loop took **1534 ms**, against 1456–1457 ms in all sessions of 2026-12-30/31, so the script stopped before writing anything. The only hardware change since 2026-12-31 was a new PRAM battery, fitted on 2027-01-02, after all 2.0/2.05 GHz runs of §24.
+
+### 31.2 Investigation, in order
+
+| # | Hypothesis | Test (all read-only unless noted) | Result |
+|---|---|---|---|
+| 1 | One-off | Repeat 3× | 1533–1534 ms every time |
+| 2 | Cache-line alignment of the loop | Same loop compiled at 4 positions 32 bytes apart (`body & 7f` = 10, 40, 70, 20) | 1533–1534 ms at each. *Misleading:* all four were at 0x00/0x10 mod 32 (see 31.4) |
+| 3 | Clock chip not at stock, or stale read buffer | `ff95d069 9 erase`, then `.clk-data` | Stock; byte 2 bit 6 = 0: set 0 (`40 32`) drives the CPU |
+| 4 | Timebase (`get-msecs`) wrong | 8,000 ms wait by `get-msecs`, timed by the Mac's clock | 8.0 s (8.20 s Enter→reply, ~0.2 s round trip): timebase right |
+| 5 | The nvramrc changes start-up | `use-nvramrc?` false, `shut-down` (saves NVRAM), cold start, same loop (NVRAM write, approved) | 1533–1534 ms: not the nvramrc |
+| 6 | Interrupt load (timer-driven OF drivers) | MSR `200b030` (EE on); loop with EE off: `hex msr@ dup 8000 invert and msr! oct1 swap msr!` | 1525 ms (−0.5 %); at 1.8 GHz 1110 vs 1114. Interrupts cost ~0.4 %, not 5 % |
+| 7 | CPU clock really 5 % low | Dec-30 data: 1529 ms at `3d 32` (1.249 GHz), 1457 at `40 32`; today's 1534 "looks like" 1.25 GHz | Interim conclusion "CPU ~5 % slow": **wrong**, see 8 |
+| 8 | Is it the loop or the clock? | Apple's `slew-init` + `slew-high` to stock `58 32` (1.802 GHz), then both loop forms (chip write, approved) | **Inline loop (typed at the prompt): 1059, 1058, 1058 ms**, the same as Dec 30 (1058). **Compiled `oct1`: 1114 ms.** After `slew-low` to `40 32`: inline 1457, `oct1` 1533. The clock is right; the compiled copy is slow |
+
+### 31.3 Open Firmware compiles to PowerPC code (*verified*)
+
+`' oy4 >body 40 dump` of `: oy4 get-msecs 0 5f5e100 0 do 1+ loop drop get-msecs swap - ;` (body `ff9f63b8`):
+
+```
++00  4be63809  bl  ff859bc0   get-msecs
++04  4be52a65  bl  ff848e20   0
++08  4be501a1  bl  ff846560   (lit)
++0c  05f5e100               the literal, inline after the call
++10  4be52a59  bl  ff848e20   0
++14  4be50c4d  bl  ff847018   (do)
++18  48000010  b   +10        exit address of the loop, read by (do) (*inference*)
++1c  4be52bfd  bl  ff848fd0   1+          <- loop
++20  4be50ce1  bl  ff8470b8   (loop)
++24  4bfffff8  b   -8         back to +1c
++28  4be52671  bl  ff848a50   drop
++2c  4be637dd  bl  ff859bc0   get-msecs
++30  4be52749  bl  ff848b30   swap
++34  4be52e9d  bl  ff849288   -
++38  4be50070  b   ff846460   ; (tail jump to the exit routine)
+```
+
+`' get-msecs . ' 0 . ' 1+ . ' drop . ' swap . ' - .` printed exactly these targets: **an execution token is the word's machine-code address**, and a colon definition is a list of `bl`s (*subroutine threading*). Literals follow `bl (lit)` inline; `;` becomes a `b` to the exit routine. So a Forth loop's position in the dictionary is its position in the CPU's instruction stream.
+
+### 31.4 The rule: body address modulo 32 (*measured*)
+
+Same loop, compiled again and again, moving `here` between definitions (chip at `58 32`, 1.802 GHz):
+
+| Word | Body address | Body mod 32 | Time |
+|---|---|---|---|
+| `oy` (loop at body+1c) | `ff9f5fb0`, `6510`, `6a70`, `6fd0` | 0x10 | 1113–1114 ms |
+| | `ff9f6108`, `6668`, `6bc8`, `7128` | 0x08 | 1113–1115 ms |
+| | `ff9f6260`, `67c0`, `6d20`, `7280` | 0x00 | 1113–1114 ms |
+| | **`ff9f63b8`, `6918`, `6e78`, `73d8`** | **0x18** | **1058–1059 ms** |
+
+And the scripts' own `oct0` (loop at body+18) after `here negate 1f and allot` plus 0–1c bytes (chip at `40 32`):
+
+| Extra bytes | Body | mod 32 | `oct1` |
+|---|---|---|---|
+| 0 | `ff9f7438` | **0x18** | **1456 ms** |
+| 4, 8 | `ff9f74e0`, `7580` | 0x00 | 1533 ms |
+| c, 10 | `ff9f7628`, `76c8` | 0x08 | 1533 ms |
+| 14, 18 | `ff9f7770`, `7830` | 0x10 | 1533–1534 ms |
+| 1c | `ff9f78f8` | **0x18** | **1456 ms** |
+
+- Bodies are 8-byte aligned, so there are four positions per 32 bytes; only 0x18 is fast, for both words. The same 32-byte period holds across 0x80 and 0x100 steps.
+- **The penalty is one cycle per pass at both speeds:** 1058 → 1114 ms at 1.802 GHz (19.07 → 20.07 cycles per pass); 1457 → 1534 ms at 1.311 GHz (19.1 → 20.1). So it scales with the clock, as a cycle count must.
+- Why the 970 charges that cycle is **not determined**. Known background: the 970 fetches 32-byte aligned blocks and forms dispatch groups around taken branches; each pass here has three taken branches plus two `blr`s into the kernel's `1+` and `(loop)`. The fast position is the same body offset for both words although their loops start 4 bytes apart, so a simple "loop crosses a 32-byte boundary" rule does not fit. Performance counters (PMCs) could show which stall it is.
+- 2026-12-30/31 were fast by chance (1 in 4). Where `oct0` lands depends on everything compiled before it in that boot: nvramrc words, the script's `value`s, hand-typed lines. The inline form (compiled by the interpreter into its own buffer) was fast in both sessions.
+
+### 31.5 Consequences and fix
+
+- **The clock and all earlier results are fine:** at 1.8 GHz the inline loop gives 1058 ms as on Dec 30, and the Dec-30 `oct1` values equal the inline values. The ladder (§20–22) and the 2.0/2.05 GHz boots used fast-aligned timing. The PRAM battery has nothing to do with it.
+- **Fix (`tools/gen_ladder.py`, scripts 50, 70, 71, 80):** `here negate 1f and allot` before `: oct0` aligns the header to 32 bytes; a four-letter name then always puts the body at 0x18. A new check `' oct0 >body 1f and .` must print `18`. Tested live after a deliberate `13 allot`: `18`, then 1456, 1456 ms.
+- **Lesson for the timing method:** on the 970, a compiled Forth loop is a cycle-exact meter only at a fixed code alignment. Compare speeds with the same word at the same alignment, or with the inline form.
+- Side result: interrupts in Open Firmware (EE on) cost ~0.4 % of the CPU during the loop.
+- Restored afterwards: chip `40 32` (Apple's `slew-low`), `use-nvramrc?` true (saved with `sync-nvram`), `boot-command` `oc-2.0 mac-boot`.
 
 ## Sources
 

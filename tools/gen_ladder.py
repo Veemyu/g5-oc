@@ -50,8 +50,12 @@ def setup():
         "#! expect ^ff95d4b4$", "ff95d728 l@ .",
         "#! expect ^deadbeef$", "ff95d4bc l@ .",
         "#! note timing words: 10^8 loop passes; a wrong count adds 10000 ms",
+        # Open Firmware compiles to PowerPC code; on the 970 the loop costs one
+        # cycle more per pass unless oct0's body sits at 0x18 mod 32 (FINDINGS §31).
+        "here negate 1f and allot",
         ": oct0 0 5f5e100 0 do 1+ loop 5f5e100 <> 2710 and ;",
         ": oct1 get-msecs oct0 get-msecs rot - + ;",
+        "#! expect ^18$", "' oct0 >body 1f and .",
         "#! note expect about 1457 ms (stock Reduced, 1.311 GHz)",
         "#! timeout 30", "#! range 1413 1501", "decimal oct1 . hex",
         "#! confirm Apple's slew-init (before re-pointing; it recomputes n-m-adr)",

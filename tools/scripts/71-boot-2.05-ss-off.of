@@ -15,8 +15,11 @@ ff95d728 l@ .
 #! expect ^deadbeef$
 ff95d4bc l@ .
 #! note timing words: 10^8 loop passes; a wrong count adds 10000 ms
+here negate 1f and allot
 : oct0 0 5f5e100 0 do 1+ loop 5f5e100 <> 2710 and ;
 : oct1 get-msecs oct0 get-msecs rot - + ;
+#! expect ^18$
+' oct0 >body 1f and .
 #! note expect about 1457 ms (stock Reduced, 1.311 GHz)
 #! timeout 30
 #! range 1413 1501
